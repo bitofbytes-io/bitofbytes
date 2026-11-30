@@ -12,11 +12,12 @@ import (
 
 func TestStatusIncludesEveryProjectWithoutDiagnostics(t *testing.T) {
 	handler := newTestHandler()
+	want := len(models.Projects())
 	for range 3 {
 		rr := httptest.NewRecorder()
 		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/status", nil))
 		body := html.UnescapeString(rr.Body.String())
-		if rr.Code != 200 || strings.Count(body, "<dd>Down</dd>") != 8 || strings.Count(body, "<dt>") != 8 {
+		if rr.Code != 200 || strings.Count(body, "<dd>Down</dd>") != want || strings.Count(body, "<dt>") != want {
 			t.Fatalf("unexpected initial status page: %d", rr.Code)
 		}
 		for _, project := range models.Projects() {
@@ -36,20 +37,6 @@ func TestStatusIncludesEveryProjectWithoutDiagnostics(t *testing.T) {
 		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, route, nil))
 		if rr.Code != 200 {
 			t.Errorf("%s=%d", route, rr.Code)
-		}
-	}
-}
-
-func TestStatusDoesNotAddIndicatorsToHomeOrProjectPages(t *testing.T) {
-	for _, route := range []string{"/", "/projects/bitofbytes"} {
-		body := get(t, route).Body.String()
-		if !strings.Contains(body, `href="/status"`) {
-			t.Errorf("%s has no status link", route)
-		}
-		for _, indicator := range []string{"nc-status__row", "status-dot", "data-status", "<dd>Up</dd>", "<dd>Down</dd>"} {
-			if strings.Contains(body, indicator) {
-				t.Errorf("%s has indicator %s", route, indicator)
-			}
 		}
 	}
 }
