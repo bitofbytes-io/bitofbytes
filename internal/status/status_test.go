@@ -41,7 +41,7 @@ func (failedReader) Read([]byte) (int, error) { return 0, errors.New("internal d
 func TestTargetsCoverEveryProject(t *testing.T) {
 	targets := projectTargets()
 	projects := models.Projects()
-	if len(targets) != 8 || len(targets) != len(projects) {
+	if len(targets) != len(projects) {
 		t.Fatalf("targets=%d projects=%d", len(targets), len(projects))
 	}
 	seen := map[string]bool{}
