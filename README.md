@@ -16,7 +16,7 @@ docker build -f Docker/Dockerfile -t bitofbytes:local .
 
 ## Configure the application
 
-Create the ignored `.env` file:
+The app reads its configuration only from the process environment; it does not load a `.env` file itself. Create the ignored `.env` file for local runs (`make run` and `make local` export it, and `--env-file` passes it to Docker):
 
 ```dotenv
 SERVER_ADDRESS=:3000
@@ -72,8 +72,10 @@ Copy the template configuration:
 ```bash
 cp .env.template .env
 # Set SERVER_ADDRESS=:3000 and CSRF_SECURE=false.
-go run ./cmd/bob
+make run
 ```
+
+`make run` exports `.env` into the environment and starts `go run ./cmd/bob`. Values in `.env` override variables already set in your shell. Running `go run ./cmd/bob` directly does not read `.env`, so export the variables yourself in that case.
 
 For live reload, install `air`, then run:
 

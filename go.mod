@@ -2,10 +2,7 @@ module github.com/DryWaters/bitofbytes
 
 go 1.26.11
 
-require (
-	github.com/joho/godotenv v1.5.1
-	github.com/prometheus/client_golang v1.25.0
-)
+require github.com/prometheus/client_golang v1.25.0
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect

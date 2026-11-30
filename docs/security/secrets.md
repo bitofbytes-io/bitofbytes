@@ -10,10 +10,11 @@ insecure default.
 
 ## Local development
 
-Local developers should continue using a `.env` file directly with the Go
-application (for example via `go run ./cmd/bob`). Copy `.env.template` to `.env`
-and provide explicit values for each variable before launching the app. The
-container image does not read a bind-mounted `.env` file.
+The application reads only the process environment and does not load a `.env`
+file. Local developers copy `.env.template` to `.env`, provide explicit values
+for each variable, and start the app with `make run` (or `make local` for live
+reload), which exports `.env` first. The container image does not read a
+bind-mounted `.env` file.
 
 ## Required configuration
 

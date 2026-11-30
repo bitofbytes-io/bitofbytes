@@ -1,4 +1,4 @@
-.PHONY: configure-image local build-github vet lint test check vuln js-check
+.PHONY: configure-image run local build-github vet lint test check vuln js-check
 
 # Keep in sync with .github/workflows/pr-checks.yml (golangci/golangci-lint-action version).
 GOLANGCI_LINT_VERSION ?= v2.15.0
@@ -19,8 +19,14 @@ configure-image:
 	$(eval DOCKER_BUILD_ARGS := -f Docker/Dockerfile --build-arg LOG_LEVEL=$(LOG_LEVEL) --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) --build-arg SOURCE_URL=$(SOURCE_URL) $(OCI_LABEL_ARGS) -t $(IMAGE))
 	@true
 
+# The app reads only the process environment. `run` and `local` export an optional
+# .env (copied from .env.template) first; it overrides variables already set in the shell.
+# Production gets its environment from the Swarm stack.
+run:
+	@set -a; if [ -f .env ]; then . ./.env; fi; set +a; exec go run ./cmd/bob
+
 local:
-	air
+	@set -a; if [ -f .env ]; then . ./.env; fi; set +a; exec air
 
 # CI: build the arm64 image and push it in one step. METADATA_FILE, when set,
 # receives buildx's build metadata; CI reads the pushed digest from it.
