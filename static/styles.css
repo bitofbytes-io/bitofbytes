@@ -1,6 +1,7 @@
 /* Nocturne: the bitofbytes design system (docs/design/nocturne).
-   Tokens mirror docs/design/nocturne/tokens.css and the component layer mirrors
-   docs/design/nocturne/components/bundle.css. Change them together.
+   This is the single source of the tokens and component styles; the design
+   system's component previews load it directly. docs/design/nocturne/tokens.json
+   documents the token values and must match the light scheme below.
    This file is served as written; there is no build step. */
 
 /* Reset, trimmed to the elements the templates use. It sits in the lowest
@@ -116,7 +117,7 @@ html { background: var(--bg); }
 body { margin: 0; min-width: 320px; }
 
 @layer components {
-  /* Nocturne component styles. Every value comes from tokens.css custom properties.
+  /* Nocturne component styles. Every value comes from the custom properties in :root above.
      Load Google Fonts first: Fraunces (ital, opsz 9..144, 400/600), IBM Plex Sans (400/500/600), IBM Plex Mono (400/500). */
 
   /* ---------- page ---------- */

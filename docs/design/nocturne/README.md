@@ -5,14 +5,12 @@ The design system for bitofbytes.io. This folder is the repo copy of the publish
 | Path | What |
 | --- | --- |
 | `README.md` | This brand book: the rules every page follows. |
-| `tokens.json`, `tokens.css` | Colors, type, spacing, radii, shadows and fixed sizes. `tokens.css` is `tokens.json` as CSS custom properties. |
-| `components/<Name>/README.md`, `preview.html` | Guidelines and a static preview for each component. Previews expect `tokens.css` and `components/bundle.css` to be loaded. |
-| `components/bundle.css` | The component and page-layout styles, mirrored into `static/styles.css`. |
+| `tokens.json` | The catalogue of colors, type, spacing, radii, shadows and fixed sizes, with what each is for. The CSS custom properties themselves live in `static/styles.css`. |
+| `components/<Name>/README.md`, `preview.html` | Guidelines and a static preview for each component. A preview loads `static/styles.css` directly (`../../../../../static/styles.css`), so open it from a checkout. |
 | `mockups/*.dc.html` | The approved desktop and phone mockups (Home, Projects, Project detail) as canvas artboards. |
-| `screenshots/` | The pages as built, at 1280px. |
 | `assets/` | Notes on the example screenshots the published previews use (the images themselves are `static/projects/noted/`). |
 
-When the look changes, update `tokens.json` or `components/bundle.css` here first, mirror it into `static/styles.css`, and republish the system so the two copies match. The piano keyboard sound lives only in `static/nocturne.js`.
+`static/styles.css` is the one stylesheet: the tokens, the components and the page layouts. When the look changes, edit it there and the previews pick it up; nothing is copied. If a token value changes, also update its entry in `tokens.json` (a test fails when the Day values disagree). The piano keyboard sound lives only in `static/nocturne.js`.
 
 ---
 
@@ -33,7 +31,7 @@ Nocturne is the visual system for bitofbytes.io, the personal site and project p
 
 ### Color
 
-- Dark first. Paint every page `bg` with `ink` text. Night (the `value` column in `tokens.json`) is the default. Day (the `light` column) replaces the same tokens inside `@media (prefers-color-scheme: light)` in `tokens.css`, so the page follows the visitor's OS with no script and no flash. Components never branch on the scheme; they only read tokens. The `Cover` illustration and the favicon stay Night.
+- Dark first. Paint every page `bg` with `ink` text. Night (the `value` column in `tokens.json`) is the default. Day (the `light` column) replaces the same tokens inside `@media (prefers-color-scheme: light)` in `static/styles.css`, so the page follows the visitor's OS with no script and no flash. Components never branch on the scheme; they only read tokens. The `Cover` illustration and the favicon stay Night.
 - `accent` is the only hue. Spend it on: the primary button, the current nav item, links inside prose, the "Updated recently" badge, project names in the Update ledger, one italic word per heading, focus rings. Nothing else in the page UI is blue. The only exceptions are the `key-lit` tint in the Cover illustration and the site icon.
 - Text hierarchy on `bg`, `bg-band` and `surface`: `ink` for headings and names, `ink-soft` for lead paragraphs, taglines and prose, `ink-muted` for secondary copy and nav links, `ink-subtle` for eyebrows, dates and captions, `ink-faint` only for uppercase labels on `bg`.
 - Text on an `accent` fill is `on-accent`.
@@ -108,7 +106,7 @@ These five page types are the whole site. Build them from the components below.
 
 ## Building bitofbytes with Nocturne
 
-- The site is Go `html/template` plus one hand-written stylesheet, `static/styles.css`, served as is with no build step. It holds a small reset in `@layer base`, the tokens in `:root` and `components/bundle.css` inside `@layer components`. Page layouts (`nc-home-hero`, `nc-octave-section`, `nc-section`, `nc-page-head`, `nc-detail-hero`, `nc-detail-body`) are in the same stylesheet.
+- The site is Go `html/template` plus one hand-written stylesheet, `static/styles.css`, served as is with no build step. It holds a small reset in `@layer base`, the tokens in `:root` and the component styles inside `@layer components`. Page layouts (`nc-home-hero`, `nc-octave-section`, `nc-section`, `nc-page-head`, `nc-detail-hero`, `nc-detail-body`) are in the same stylesheet.
 - `static/nocturne.js` plays the keyboard, loaded with `defer` on Home only. It attaches itself to every `[data-nc-octave]` and `[data-nc-sound]` on the page. `static/screenshot-viewer.js` opens the project gallery's screenshots in a `<dialog>` viewer; it is loaded with `defer` on the projects pages and attaches to every `[data-nc-shots]`.
 - Project content stays in `models/project.go`; display helpers (dates, the latest note, sorting) are in `models/project_display.go`. "Recently updated" means `LastUpdate` within 30 days of the request (`models.RecentWindow`); keyboard order comes from `FirstCommitDate`; the projects page sorts by `LastUpdate` unless `?sort=newest`, and `?tech=<name>` (case-insensitive, matched against `Project.Tech`) limits it to projects using that technology. The canonical URL stays `/projects` and the sitemap lists only that.
 - The now ledger's values come from `models.CurrentActivities()`, written with the first letter capitalized as displayed. An empty field hides its value and its label suffix; the live site never shows a bracketed placeholder.

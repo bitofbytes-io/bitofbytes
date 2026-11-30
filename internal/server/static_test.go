@@ -100,11 +100,10 @@ var (
 )
 
 // The light scheme overrides every colour token of the default (dark) one, so
-// no role keeps a colour picked for the other background, in both the served
-// stylesheet and the design-system copy of the tokens.
+// no role keeps a colour picked for the other background.
 func TestLightSchemeOverridesEveryColourToken(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"../../static/styles.css", "../../docs/design/nocturne/tokens.css"} {
+	for _, path := range []string{"../../static/styles.css"} {
 		css, err := os.ReadFile(filepath.Clean(path))
 		if err != nil {
 			t.Fatal(err)
@@ -193,9 +192,10 @@ func lightTokensFromJSON(t *testing.T, path string) map[string]string {
 	return tokens
 }
 
-// The Day values live in the served stylesheet, the design system's tokens.css
-// and its tokens.json. All three must define the same light tokens with the
-// same values, so editing one without the others fails.
+// The Day values live in the served stylesheet and in the design system's
+// tokens.json catalogue (the only other place that states token values). Both
+// must define the same light tokens with the same values, so editing one
+// without the other fails.
 func TestLightSchemeTokensMatchDesignSystem(t *testing.T) {
 	t.Parallel()
 	const designDir = "../../docs/design/nocturne/"
@@ -204,7 +204,6 @@ func TestLightSchemeTokensMatchDesignSystem(t *testing.T) {
 		tokens map[string]string
 	}{
 		{"static/styles.css", lightTokens(t, "../../static/styles.css")},
-		{"tokens.css", lightTokens(t, designDir+"tokens.css")},
 		{"tokens.json", lightTokensFromJSON(t, designDir+"tokens.json")},
 	}
 
