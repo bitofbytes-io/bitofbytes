@@ -89,11 +89,6 @@ func New() *Metrics {
 	return m
 }
 
-// Registry is where app-specific collectors (DB pool, domain counters) go.
-func (m *Metrics) Registry() *prometheus.Registry {
-	return m.registry
-}
-
 // Handler serves GET /metrics from the private registry. Mount it only on the
 // internal listener.
 func (m *Metrics) Handler() http.Handler {
