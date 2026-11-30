@@ -1,4 +1,4 @@
-.PHONY: configure-image ensure-image-tag local build docker-build docker-push build-github vet lint test check vuln js-check
+.PHONY: configure-image local build-github vet lint test check vuln js-check
 
 # Keep in sync with .github/workflows/pr-checks.yml (golangci/golangci-lint-action version).
 GOLANGCI_LINT_VERSION ?= v2.15.0
@@ -19,19 +19,8 @@ configure-image:
 	$(eval DOCKER_BUILD_ARGS := -f Docker/Dockerfile --build-arg LOG_LEVEL=$(LOG_LEVEL) --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) --build-arg SOURCE_URL=$(SOURCE_URL) $(OCI_LABEL_ARGS) -t $(IMAGE))
 	@true
 
-ensure-image-tag: configure-image
-	@test -n "$(strip $(SHORT_SHA))" || (echo "Unable to determine git short SHA. Ensure this is a git repository with at least one commit." >&2; exit 1)
-
 local:
 	air
-
-build: docker-build docker-push
-
-docker-build: ensure-image-tag
-	docker build $(DOCKER_BUILD_ARGS) .
-
-docker-push: ensure-image-tag
-	docker push $(IMAGE)
 
 # CI: build the arm64 image and push it in one step. METADATA_FILE, when set,
 # receives buildx's build metadata; CI reads the pushed digest from it.
