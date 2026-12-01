@@ -10,6 +10,8 @@ func TestMetricsAddrValidation(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("SERVER_ADDRESS", "127.0.0.1:8080")
 	t.Setenv("CSRF_SECURE", "false")
+	t.Setenv("LOG_LEVEL", "info")
+	t.Setenv("LOG_FORMAT", "text")
 	for _, tc := range []struct {
 		addr, want string
 		invalid    bool
@@ -41,6 +43,8 @@ func TestMetricsAddrUnset(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("SERVER_ADDRESS", "127.0.0.1:8080")
 	t.Setenv("CSRF_SECURE", "false")
+	t.Setenv("LOG_LEVEL", "info")
+	t.Setenv("LOG_FORMAT", "text")
 	t.Setenv("METRICS_ADDR", "")
 	if err := os.Unsetenv("METRICS_ADDR"); err != nil {
 		t.Fatal(err)
