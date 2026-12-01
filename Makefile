@@ -23,10 +23,10 @@ configure-image:
 # .env (copied from .env.template) first; it overrides variables already set in the shell.
 # Production gets its environment from the Swarm stack.
 run:
-	@set -a; if [ -f .env ]; then . ./.env; fi; set +a; exec go run ./cmd/bob
+	@set -ea; if [ -f .env ]; then . ./.env; fi; set +a; exec go run ./cmd/bob
 
 local:
-	@set -a; if [ -f .env ]; then . ./.env; fi; set +a; exec air
+	@set -ea; if [ -f .env ]; then . ./.env; fi; set +a; exec air
 
 # CI: build the arm64 image and push it in one step. METADATA_FILE, when set,
 # receives buildx's build metadata; CI reads the pushed digest from it.

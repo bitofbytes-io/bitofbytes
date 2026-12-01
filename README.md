@@ -77,6 +77,8 @@ make run
 
 `make run` exports `.env` into the environment and starts `go run ./cmd/bob`. Values in `.env` override variables already set in your shell. Running `go run ./cmd/bob` directly does not read `.env`, so export the variables yourself in that case.
 
+Both Make targets source `.env` as POSIX shell code and stop if loading it fails. Use `NAME=value` assignments with no spaces around `=`. Quote values that contain whitespace or shell special characters. For example, `NAME='two words'` preserves the space.
+
 For live reload, install `air`, then run:
 
 ```bash
