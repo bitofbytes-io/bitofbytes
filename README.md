@@ -77,7 +77,7 @@ make run
 
 `make run` exports `.env` into the environment and starts `go run ./cmd/bob`. Values in `.env` override variables already set in your shell. Running `go run ./cmd/bob` directly does not read `.env`, so export the variables yourself in that case.
 
-Both Make targets source `.env` as POSIX shell code and stop if loading it fails. Use `NAME=value` assignments with no spaces around `=`. In the shell, quote values that contain whitespace or shell special characters. For example, `NAME='two words'` preserves the space.
+Both Make targets source `.env` as POSIX shell code. An error while loading the file prevents the app from starting. Use `NAME=value` assignments with no spaces around `=`. In the shell, quote values that contain whitespace or shell special characters. For example, `NAME='two words'` preserves the space.
 
 Docker's `--env-file` is not a shell: it takes quotes literally, so `NAME='two words'` would reach the container with the quote characters included. To keep one `.env` working for both launch paths, write plain unquoted `NAME=value` lines with values that have no whitespace or shell special characters (every setting in the table above fits). Use the shell quoting only for `make run` and `make local`, and not with `--env-file`.
 
@@ -87,7 +87,7 @@ For live reload, install `air`, then run:
 make local
 ```
 
-`make local` exports `.env` once, when `air` starts, and rebuilt binaries inherit that environment. After editing `.env`, stop `air` and run `make local` again for the new values to take effect.
+`make local` loads `.env` each time Air launches the app. After editing `.env`, save a watched file, such as a Go source file, to trigger a rebuild and apply the new values.
 
 Run the same checks as CI with (requires `golangci-lint` `v2.15.0` on `PATH`):
 
