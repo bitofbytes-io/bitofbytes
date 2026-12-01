@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/DryWaters/bitofbytes/internal/metrics"
-	"github.com/joho/godotenv"
 )
 
 type Config struct {
@@ -42,13 +41,6 @@ const (
 // LoadEnvConfig load new configuration from environment
 func LoadEnvConfig() (Config, error) {
 	var cfg Config
-	if _, statErr := os.Stat(".env"); statErr == nil {
-		if err := godotenv.Load(); err != nil {
-			return cfg, fmt.Errorf("load config: %w", err)
-		}
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		return cfg, fmt.Errorf("load config: %w", statErr)
-	}
 	serverAddr := os.Getenv("SERVER_ADDRESS")
 	if serverAddr == "" {
 		return cfg, errors.New("load config: SERVER_ADDRESS environment variable is required")
