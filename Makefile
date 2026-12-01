@@ -19,14 +19,15 @@ configure-image:
 	$(eval DOCKER_BUILD_ARGS := -f Docker/Dockerfile --build-arg LOG_LEVEL=$(LOG_LEVEL) --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) --build-arg SOURCE_URL=$(SOURCE_URL) $(OCI_LABEL_ARGS) -t $(IMAGE))
 	@true
 
-# The app reads only the process environment. `run` and `local` export an optional
-# .env (copied from .env.template) first; it overrides variables already set in the shell.
+# The app reads only the process environment. `run` exports an optional .env
+# (copied from .env.template); `local` does the same on each launch via .air.toml.
+# Values in .env override variables already set in the shell.
 # Production gets its environment from the Swarm stack.
 run:
 	@set -ea; if [ -f .env ]; then . ./.env; fi; set +a; exec go run ./cmd/bob
 
 local:
-	@set -ea; if [ -f .env ]; then . ./.env; fi; set +a; exec air
+	@exec air
 
 # CI: build the arm64 image and push it in one step. METADATA_FILE, when set,
 # receives buildx's build metadata; CI reads the pushed digest from it.

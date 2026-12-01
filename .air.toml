@@ -1,5 +1,6 @@
 # Live reload for `make local`. Settings not listed here use air's defaults.
 [build]
   cmd = "go build -o ./tmp/bob ./cmd/bob"
-  bin = "./tmp/bob"
+  # Source the optional .env for each app launch, using the same shell rules as make run.
+  full_bin = "set -ea; if [ -f .env ]; then . ./.env; fi; set +a; exec ./tmp/bob"
   include_ext = ["go", "gohtml", "html", "css"]
