@@ -45,12 +45,12 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/carma",
 			LiveURL:         "https://carma.bitofbytes.io",
 			HealthURL:       "https://carma.bitofbytes.io/health",
-			LastUpdate:      "November 19, 2026",
+			LastUpdate:      "November 30, 2026",
 			FirstCommitDate: "2026-07-31",
-			Notes:           "Most recent work lets you restore an archived vehicle so it returns to the garage with its service history and reminders.",
+			Notes:           "Most recent work shows cost per mile on the vehicle page for the last 12 months and all time, each with the spend and mileage behind that figure.",
 			PreviousUpdates: []ProjectUpdate{
+				{Date: "November 19, 2026", Note: "Most recent work lets you restore an archived vehicle so it returns to the garage with its service history and reminders."},
 				{Date: "November 15, 2026", Note: "Most recent work always shows whether a vehicle has open safety recalls, including when there are none or the check has not run yet. It also finds recalls that were missed before, and decoding the VIN can fill in the trim."},
-				{Date: "November 5, 2026", Note: "Most recent work lets you add a warranty date, a mileage limit, or both to a service record. While the warranty is active, the vehicle and the record say so, and it shows in the history list, the printable history, and the spreadsheet and CSV downloads."},
 			},
 			Tech: []string{
 				"Go",
