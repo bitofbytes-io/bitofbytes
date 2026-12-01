@@ -17,8 +17,9 @@ func TestStatusIncludesEveryProjectWithoutDiagnostics(t *testing.T) {
 		rr := httptest.NewRecorder()
 		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/status", nil))
 		body := html.UnescapeString(rr.Body.String())
-		if rr.Code != 200 || strings.Count(body, "<dd>Down</dd>") != want || strings.Count(body, "<dt>") != want {
-			t.Fatalf("unexpected initial status page: %d", rr.Code)
+		names, down := strings.Count(body, "<dt>"), strings.Count(body, "<dd>Down</dd>")
+		if rr.Code != 200 || down != want || names != want {
+			t.Fatalf("unexpected initial status page: code=%d project names=%d down statuses=%d, want %d projects", rr.Code, names, down, want)
 		}
 		for _, project := range models.Projects() {
 			if strings.Count(body, "<dt>"+project.Name+"</dt>") != 1 {
