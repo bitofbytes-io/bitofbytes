@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/DryWaters/bitofbytes/internal/config"
 	"github.com/DryWaters/bitofbytes/internal/metrics"
 	"github.com/DryWaters/bitofbytes/internal/server"
 	"github.com/DryWaters/bitofbytes/internal/status"
-	"github.com/DryWaters/bitofbytes/models"
 )
 
 var (
@@ -24,12 +24,12 @@ var (
 
 func main() {
 	// load config
-	cfg, err := models.LoadEnvConfig()
+	cfg, err := config.LoadEnvConfig()
 	if err != nil {
 		fatal("load configuration", err)
 	}
 
-	logger, err := models.NewLogger(cfg.Logging)
+	logger, err := config.NewLogger(cfg.Logging)
 	if err != nil {
 		fatal("initialize logger", err)
 	}
@@ -52,7 +52,7 @@ func fatal(msg string, err error) {
 // SIGTERM; it stays under Docker's default 10s stop grace period.
 const shutdownTimeout = 5 * time.Second
 
-func run(cfg models.Config, logger *slog.Logger) error {
+func run(cfg config.Config, logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

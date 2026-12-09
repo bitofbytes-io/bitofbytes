@@ -8,16 +8,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DryWaters/bitofbytes/internal/config"
 	"github.com/DryWaters/bitofbytes/internal/metrics"
 	"github.com/DryWaters/bitofbytes/internal/status"
-	"github.com/DryWaters/bitofbytes/models"
 )
 
 // The public handler never serves /metrics, and its requests are labelled by
 // route pattern on the separate metrics handler.
 func TestPublicRequestsAreRecordedByRoutePattern(t *testing.T) {
 	t.Parallel()
-	var cfg models.Config
+	var cfg config.Config
 	m := metrics.New()
 	handler := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), m, "../../static", testAssetVersion, status.New())
 
