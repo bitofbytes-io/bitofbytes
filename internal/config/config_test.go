@@ -48,6 +48,19 @@ func TestLoadEnvConfigRequiresEnv(t *testing.T) {
 			t.Fatalf("expected HTTPS secure false from env")
 		}
 	}))
+
+	t.Run("loads secure HTTPS from env", withTempEnv(map[string]string{
+		"SERVER_ADDRESS": "127.0.0.1:8080",
+		"CSRF_SECURE":    "true",
+	}, func(t *testing.T) {
+		cfg, err := LoadEnvConfig()
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		if !cfg.HTTPS.Secure {
+			t.Fatalf("expected HTTPS secure true from env")
+		}
+	}))
 }
 
 func TestLoadEnvConfigMetricsAddress(t *testing.T) {
