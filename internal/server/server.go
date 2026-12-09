@@ -62,10 +62,9 @@ func New(cfg models.Config, logger *slog.Logger, m *metrics.Metrics, staticDir s
 	r.HandleFunc("GET /", portfolio.NotFound)
 
 	var handler http.Handler = r
-	handler = middleware.CSRF()(handler)
-	handler = middleware.SecureHeaders(cfg.CSRF.Secure)(handler)
+	handler = middleware.SecureHeaders(cfg.HTTPS.Secure)(handler)
 	handler = middleware.RequestLogger(logger)(handler)
-	// Outermost, so latency covers every middleware and CSRF rejections count.
+	// Outermost, so latency covers every middleware.
 	// /metrics is not routed here; it is served only on the metrics listener.
 	handler = m.Middleware(metricsRoute(r))(handler)
 

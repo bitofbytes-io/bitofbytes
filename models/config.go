@@ -12,7 +12,9 @@ import (
 )
 
 type Config struct {
-	CSRF struct {
+	HTTPS struct {
+		// Secure is true behind production HTTPS and enables HSTS. It is set
+		// from CSRF_SECURE, a name kept for deployed stacks.
 		Secure bool
 	}
 	Server struct {
@@ -53,9 +55,9 @@ func LoadEnvConfig() (Config, error) {
 	}
 	secure, err := strconv.ParseBool(secureEnv)
 	if err != nil {
-		return cfg, fmt.Errorf("load config: CSRF secure: %w", err)
+		return cfg, fmt.Errorf("load config: CSRF_SECURE: %w", err)
 	}
-	cfg.CSRF.Secure = secure
+	cfg.HTTPS.Secure = secure
 
 	cfg.Metrics.Address = metricsAddress(os.Getenv("METRICS_ADDR"))
 	if cfg.Metrics.Address != "" {

@@ -2,9 +2,8 @@
 
 The runtime image expects configuration to be provided entirely by the
 orchestrator at container start, through environment variables. The application
-needs no secrets: CSRF protection checks the browser's `Sec-Fetch-Site` and
-`Origin` headers (via the standard library's `http.CrossOriginProtection`)
-instead of signed tokens, so there is no CSRF key to provision or rotate. Missing variables cause the
+needs no secrets: every route is a read-only GET, so there is no CSRF token or
+key to provision or rotate. Missing variables cause the
 application to exit with a clear error message, preventing an unexpectedly
 insecure default.
 
@@ -22,7 +21,8 @@ The application requires the following environment variables at runtime:
 
 * `SERVER_ADDRESS`
 * `CSRF_SECURE` (`true` behind production HTTPS, `false` for local HTTP); it
-  controls the secure response headers
+  controls the secure response headers (HSTS). The name is historical and is kept
+  so deployed stacks need no change
 
 Swarm services should set these through `--env` flags or their compose
 equivalents. The Dockerfile defaults `SERVER_ADDRESS=:3000` and

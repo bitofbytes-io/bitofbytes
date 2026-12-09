@@ -44,8 +44,8 @@ func TestLoadEnvConfigRequiresEnv(t *testing.T) {
 		if cfg.Server.Address != "127.0.0.1:8080" {
 			t.Fatalf("expected server address from env, got %q", cfg.Server.Address)
 		}
-		if cfg.CSRF.Secure {
-			t.Fatalf("expected CSRF secure false from env")
+		if cfg.HTTPS.Secure {
+			t.Fatalf("expected HTTPS secure false from env")
 		}
 	}))
 }
