@@ -30,7 +30,7 @@ Do not commit this file.
 | Setting | Required | Purpose |
 | --- | --- | --- |
 | `SERVER_ADDRESS` | Yes | Listen address inside the container; use `:3000` |
-| `CSRF_SECURE` | Yes | Set `false` for local HTTP and `true` behind production HTTPS |
+| `CSRF_SECURE` | Yes | Set `false` for local HTTP and `true` behind production HTTPS; it only controls HSTS (the name is historical) |
 | `LOG_LEVEL` | No | `debug`, `info`, `warn`, or `error` |
 | `LOG_FORMAT` | No | `text` or `json`; defaults to `text` |
 | `METRICS_ADDR` | No | Internal Prometheus listener address; defaults to `:9464`, `off` disables it |

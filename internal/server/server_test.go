@@ -16,7 +16,7 @@ import (
 
 func newTestHandler() http.Handler {
 	var cfg models.Config
-	cfg.CSRF.Secure = false
+	cfg.HTTPS.Secure = false
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -58,24 +58,27 @@ func TestRoutesRenderCurrentSiteSurface(t *testing.T) {
 	}
 }
 
-func TestHandlerRejectsCrossSitePost(t *testing.T) {
+// Every route is GET only, so the mux refuses unsafe methods itself.
+func TestUnsafeMethodsAreNotAllowed(t *testing.T) {
 	t.Parallel()
 
 	handler := newTestHandler()
 
-	req := httptest.NewRequest(http.MethodPost, "/", nil)
-	req.Header.Set("Sec-Fetch-Site", "cross-site")
-	rr := httptest.NewRecorder()
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		req := httptest.NewRequest(method, "/", nil)
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		rr := httptest.NewRecorder()
 
-	handler.ServeHTTP(rr, req)
+		handler.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusForbidden {
-		t.Fatalf("cross-site POST status code = %d, want %d", rr.Code, http.StatusForbidden)
+		if rr.Code != http.StatusMethodNotAllowed {
+			t.Errorf("cross-site %s status code = %d, want %d", method, rr.Code, http.StatusMethodNotAllowed)
+		}
 	}
 }
 
 // bob has no database or mount, so /ready has no failing dependency and
-// always reports ok. Probes pass through the CSRF middleware like any GET.
+// always reports ok. Probes are plain GETs.
 func TestHealthAndReadyEndpoints(t *testing.T) {
 	t.Parallel()
 
