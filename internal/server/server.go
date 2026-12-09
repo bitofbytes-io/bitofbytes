@@ -9,6 +9,7 @@ import (
 
 	"github.com/DryWaters/bitofbytes/controllers"
 	"github.com/DryWaters/bitofbytes/controllers/middleware"
+	"github.com/DryWaters/bitofbytes/internal/config"
 	"github.com/DryWaters/bitofbytes/internal/metrics"
 	"github.com/DryWaters/bitofbytes/internal/status"
 	"github.com/DryWaters/bitofbytes/models"
@@ -20,7 +21,7 @@ import (
 // middleware chain. staticDir is the directory served under /static/ and
 // assetVersion the ?v= value of this release's CSS and JS URLs (empty in a
 // development build).
-func New(cfg models.Config, logger *slog.Logger, m *metrics.Metrics, staticDir string, assetVersion string, projectStatus *status.Checker) http.Handler {
+func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir string, assetVersion string, projectStatus *status.Checker) http.Handler {
 	portfolio := controllers.Portfolio{
 		Projects:   models.Projects(),
 		Activities: models.CurrentActivities(),

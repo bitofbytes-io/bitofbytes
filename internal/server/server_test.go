@@ -9,13 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DryWaters/bitofbytes/internal/config"
 	"github.com/DryWaters/bitofbytes/internal/metrics"
 	"github.com/DryWaters/bitofbytes/internal/status"
 	"github.com/DryWaters/bitofbytes/models"
 )
 
 func newTestHandler() http.Handler {
-	var cfg models.Config
+	var cfg config.Config
 	cfg.HTTPS.Secure = false
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
