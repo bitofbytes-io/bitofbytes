@@ -7,8 +7,8 @@ import (
 func withTempEnv(env map[string]string, fn func(t *testing.T)) func(t *testing.T) {
 	return func(t *testing.T) {
 		t.Helper()
-		// Valid logging defaults so a stray LOG_LEVEL or LOG_FORMAT in the
-		// developer's environment cannot fail unrelated cases.
+		// Use valid defaults so the caller's environment cannot fail unrelated cases.
+		t.Setenv("METRICS_ADDR", "off")
 		t.Setenv("LOG_LEVEL", "info")
 		t.Setenv("LOG_FORMAT", "text")
 		for k, v := range env {
