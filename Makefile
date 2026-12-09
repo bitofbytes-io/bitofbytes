@@ -1,4 +1,4 @@
-.PHONY: configure-image run local build-github vet lint test check vuln js-check
+.PHONY: configure-image run local build-github lint test check vuln js-check
 
 # Keep in sync with .github/workflows/pr-checks.yml (golangci/golangci-lint-action version).
 GOLANGCI_LINT_VERSION ?= v2.15.0
@@ -36,10 +36,7 @@ build-github: configure-image
 	-docker buildx inspect >/dev/null 2>&1 || docker buildx create --use
 	docker buildx build $(DOCKER_BUILD_ARGS) --platform=linux/arm64/v8 $(if $(METADATA_FILE),--metadata-file "$(METADATA_FILE)") --push .
 
-vet:
-	go vet ./...
-
-# Linters and the gofmt/goimports formatters are configured in .golangci.yml;
+# Linters (including govet) and the gofmt/goimports formatters are configured in .golangci.yml;
 # `golangci-lint fmt` applies the formatting fixes.
 lint:
 	golangci-lint run
@@ -65,7 +62,7 @@ js-check:
 	done
 	node scripts/check-classic-script.js static/*.js
 
-# Mirrors the PR checks job (vet, golangci-lint with gofmt/goimports, race tests, build).
+# Mirrors the PR checks job (golangci-lint with govet and gofmt/goimports, race tests, build).
 # `make vuln` is a separate PR check step and is not part of this target.
-check: vet lint test
+check: lint test
 	go build ./cmd/bob
