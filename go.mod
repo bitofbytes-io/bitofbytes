@@ -1,6 +1,6 @@
 module github.com/DryWaters/bitofbytes
 
-go 1.26.12
+go 1.27.5
 
 require github.com/prometheus/client_golang v1.25.0
 
