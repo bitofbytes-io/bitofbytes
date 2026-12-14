@@ -50,3 +50,27 @@ func TestRequestLogger(t *testing.T) {
 		})
 	}
 }
+
+func TestLoggingResponseWriterSwitchingProtocolsIsFinal(t *testing.T) {
+	w := &loggingResponseWriter{ResponseWriter: httptest.NewRecorder()}
+	w.WriteHeader(http.StatusSwitchingProtocols)
+	w.WriteHeader(http.StatusInternalServerError)
+
+	if got := w.Status(); got != http.StatusSwitchingProtocols {
+		t.Errorf("status = %d, want %d", got, http.StatusSwitchingProtocols)
+	}
+}
+
+func TestLoggingResponseWriterFlushCommitsOK(t *testing.T) {
+	rr := httptest.NewRecorder()
+	w := &loggingResponseWriter{ResponseWriter: rr}
+	w.Flush()
+	w.WriteHeader(http.StatusInternalServerError)
+
+	if !rr.Flushed {
+		t.Error("Flush did not reach the underlying writer")
+	}
+	if got := w.Status(); got != http.StatusOK {
+		t.Errorf("status = %d, want %d", got, http.StatusOK)
+	}
+}
