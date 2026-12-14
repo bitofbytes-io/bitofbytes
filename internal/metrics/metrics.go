@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -164,8 +165,19 @@ func (m *Metrics) Serve(ctx context.Context, addr string, logger *slog.Logger) {
 		return
 	}
 
+	logger.Info("Starting the metrics listener", "address", addr)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", addr)
+	if err == nil {
+		err = m.serve(ctx, ln, logger)
+	}
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		logger.Error("metrics listener failed", "address", addr, "error", err)
+	}
+}
+
+func (m *Metrics) serve(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
 	server := &http.Server{
-		Addr:              addr,
 		Handler:           m.Handler(),
 		ReadTimeout:       5 * time.Second,
 		ReadHeaderTimeout: 2 * time.Second,
@@ -175,15 +187,11 @@ func (m *Metrics) Serve(ctx context.Context, addr string, logger *slog.Logger) {
 	}
 
 	errs := make(chan error, 1)
-	go func() { errs <- server.ListenAndServe() }()
-	logger.Info("Starting the metrics listener", "address", addr)
+	go func() { errs <- server.Serve(ln) }()
 
 	select {
 	case err := <-errs:
-		if !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("metrics listener failed", "address", addr, "error", err)
-		}
-		return
+		return err
 	case <-ctx.Done():
 	}
 
@@ -192,6 +200,7 @@ func (m *Metrics) Serve(ctx context.Context, addr string, logger *slog.Logger) {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		logger.Error("shut down metrics listener", "error", err)
 	}
+	return nil
 }
 
 type statusRecorder struct {
