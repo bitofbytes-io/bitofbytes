@@ -9,25 +9,32 @@ import (
 	"time"
 )
 
-// RequestLogger records high-level metadata about each HTTP request without logging bodies.
-func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+// RequestLogger logs completed requests and reports their status and duration.
+func RequestLogger(logger *slog.Logger, observe func(*http.Request, int, time.Duration)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
-			lrw := &loggingResponseWriter{ResponseWriter: w}
+			rec := &loggingResponseWriter{ResponseWriter: w}
+			defer func() {
+				duration := time.Since(start)
+				if p := recover(); p != nil {
+					observe(r, http.StatusInternalServerError, duration)
+					panic(p)
+				}
 
-			next.ServeHTTP(lrw, r)
-
-			duration := time.Since(start)
-			logger.LogAttrs(r.Context(), requestLogLevel(lrw.Status()), "http request",
-				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
-				slog.Int("status", lrw.Status()),
-				slog.Duration("duration", duration),
-				slog.Int64("bytes", lrw.BytesWritten()),
-				slog.String("client_ip", clientIP(r)),
-				slog.String("forwarded_for", forwardedFor(r)),
-			)
+				status := rec.Status()
+				observe(r, status, duration)
+				logger.LogAttrs(r.Context(), requestLogLevel(status), "http request",
+					slog.String("method", r.Method),
+					slog.String("path", r.URL.Path),
+					slog.Int("status", status),
+					slog.Duration("duration", duration),
+					slog.Int64("bytes", rec.bytesWritten),
+					slog.String("client_ip", clientIP(r)),
+					slog.String("forwarded_for", forwardedFor(r)),
+				)
+			}()
+			next.ServeHTTP(rec, r)
 		})
 	}
 }
@@ -78,21 +85,24 @@ func (lrw *loggingResponseWriter) Status() int {
 	return lrw.status
 }
 
-func (lrw *loggingResponseWriter) BytesWritten() int64 {
-	return lrw.bytesWritten
+func (lrw *loggingResponseWriter) Unwrap() http.ResponseWriter {
+	return lrw.ResponseWriter
+}
+
+func (lrw *loggingResponseWriter) recordStatus(code int) {
+	// Informational responses can precede the final status.
+	if lrw.status == 0 && code >= http.StatusOK {
+		lrw.status = code
+	}
 }
 
 func (lrw *loggingResponseWriter) WriteHeader(statusCode int) {
-	if lrw.status == 0 {
-		lrw.status = statusCode
-	}
+	lrw.recordStatus(statusCode)
 	lrw.ResponseWriter.WriteHeader(statusCode)
 }
 
 func (lrw *loggingResponseWriter) Write(b []byte) (int, error) {
-	if lrw.status == 0 {
-		lrw.status = http.StatusOK
-	}
+	lrw.recordStatus(http.StatusOK)
 	n, err := lrw.ResponseWriter.Write(b)
 	lrw.bytesWritten += int64(n)
 	return n, err
@@ -100,6 +110,7 @@ func (lrw *loggingResponseWriter) Write(b []byte) (int, error) {
 
 func (lrw *loggingResponseWriter) Flush() {
 	if flusher, ok := lrw.ResponseWriter.(http.Flusher); ok {
+		lrw.recordStatus(http.StatusOK)
 		flusher.Flush()
 	}
 }

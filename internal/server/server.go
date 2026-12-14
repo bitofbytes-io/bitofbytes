@@ -62,27 +62,9 @@ func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir s
 	// Catch-all for paths no route above matches: the branded 404 page.
 	r.HandleFunc("GET /", portfolio.NotFound)
 
-	var handler http.Handler = r
-	handler = middleware.SecureHeaders(cfg.EnableHSTS)(handler)
-	handler = middleware.RequestLogger(logger)(handler)
-	// Outermost, so latency covers every middleware.
-	// /metrics is not routed here; it is served only on the metrics listener.
-	handler = m.Middleware(metricsRoute(r))(handler)
-
-	return handler
-}
-
-// metricsRoute labels requests by matched route. The "GET /" 404 catch-all
-// counts as unmatched, as it did before the branded page, so unknown paths
-// stay one label.
-func metricsRoute(mux *http.ServeMux) func(*http.Request) string {
-	route := metrics.ServeMuxRoute(mux)
-	return func(r *http.Request) string {
-		if p := route(r); p != "/" {
-			return p
-		}
-		return ""
-	}
+	handler := middleware.SecureHeaders(cfg.EnableHSTS)(r)
+	// Keep request timing outermost so it covers every middleware.
+	return middleware.RequestLogger(logger, m.Observe)(handler)
 }
 
 func health(w http.ResponseWriter, r *http.Request) {
