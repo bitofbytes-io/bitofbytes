@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 // RecentWindow is how recently a project must have been updated to count as
@@ -71,39 +69,18 @@ func (p Project) StartedKey() string {
 	return "since " + started.Format("Jan '06")
 }
 
-// LatestNote is Notes without its "Most recent work" lead-in, as a sentence.
-func (p Project) LatestNote() string {
-	return displayUpdateNote(p.Notes)
-}
-
 // TimelineUpdates returns the latest update followed by at most two older ones.
 func (p Project) TimelineUpdates() []ProjectUpdate {
 	updates := make([]ProjectUpdate, 0, 1+min(len(p.PreviousUpdates), 2))
-	updates = append(updates, ProjectUpdate{Date: p.UpdatedLong(), Note: p.LatestNote()})
+	updates = append(updates, ProjectUpdate{Date: p.UpdatedLong(), Note: p.Notes})
 	for _, update := range p.PreviousUpdates[:min(len(p.PreviousUpdates), 2)] {
 		date, err := time.Parse(lastUpdateLayout, update.Date)
 		if err == nil {
 			update.Date = date.Format("Jan 2, 2006")
 		}
-		update.Note = displayUpdateNote(update.Note)
 		updates = append(updates, update)
 	}
 	return updates
-}
-
-func displayUpdateNote(raw string) string {
-	note := strings.TrimSpace(raw)
-	for _, prefix := range []string{"Most recent work ", "Most recent work: "} {
-		if rest, ok := strings.CutPrefix(note, prefix); ok {
-			note = rest
-			break
-		}
-	}
-	r, size := utf8.DecodeRuneInString(note)
-	if size == 0 {
-		return ""
-	}
-	return string(unicode.ToUpper(r)) + note[size:]
 }
 
 // Thumbnail is the first screenshot that has an image, or a zero value.
@@ -124,26 +101,6 @@ func (p Project) TechPreview() []string {
 // StackSummary is the first three technologies joined with middle dots.
 func (p Project) StackSummary() string {
 	return strings.Join(p.Tech[:min(len(p.Tech), 3)], " · ")
-}
-
-// NumberedHighlight is a highlight with its lower-case roman numeral.
-type NumberedHighlight struct {
-	Numeral string
-	Text    string
-}
-
-// NumberedHighlights pairs each highlight with "i.", "ii.", "iii." and so on.
-func (p Project) NumberedHighlights() []NumberedHighlight {
-	numerals := []string{"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"}
-	out := make([]NumberedHighlight, 0, len(p.Highlights))
-	for i, text := range p.Highlights {
-		numeral := ""
-		if i < len(numerals) {
-			numeral = numerals[i] + "."
-		}
-		out = append(out, NumberedHighlight{Numeral: numeral, Text: text})
-	}
-	return out
 }
 
 // SortByLastUpdate returns a copy of projects, most recently updated first.

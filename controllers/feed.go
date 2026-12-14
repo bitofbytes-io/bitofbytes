@@ -45,15 +45,10 @@ type atomEntry struct {
 // Feed serves feed.xml: every project update as an Atom entry, newest first.
 // The updates only change with a deploy, so readers may cache it for an hour.
 func (p Portfolio) Feed(w http.ResponseWriter, r *http.Request) {
-	writeFeed(w, atomFeed{
-		XMLNS:    atomNamespace,
+	writeFeed(w, "/feed.xml", atomFeed{
 		ID:       views.SiteURL + "/updates",
 		Title:    "BitOfBytes project updates",
 		Subtitle: "Every update to Daniel Waters's side projects, newest first.",
-		Links: []atomLink{
-			{Rel: "self", Type: "application/atom+xml", Href: views.SiteURL + "/feed.xml"},
-			{Rel: "alternate", Type: "text/html", Href: views.SiteURL + "/updates"},
-		},
 	}, p.Updates)
 }
 
@@ -65,15 +60,10 @@ func (p Portfolio) ProjectFeed(w http.ResponseWriter, r *http.Request) {
 		p.NotFound(w, r)
 		return
 	}
-	writeFeed(w, atomFeed{
-		XMLNS:    atomNamespace,
+	writeFeed(w, ProjectFeedPath(project.Slug), atomFeed{
 		ID:       views.SiteURL + "/projects/" + project.Slug,
 		Title:    project.Name + " updates | " + siteName,
 		Subtitle: "Every update to " + project.Name + ", newest first.",
-		Links: []atomLink{
-			{Rel: "self", Type: "application/atom+xml", Href: views.SiteURL + ProjectFeedPath(project.Slug)},
-			{Rel: "alternate", Type: "text/html", Href: views.SiteURL + "/projects/" + project.Slug},
-		},
 	}, project.Updates())
 }
 
@@ -82,15 +72,20 @@ func ProjectFeedPath(slug string) string {
 	return "/projects/" + slug + "/feed.xml"
 }
 
-// writeFeed fills in the author, entries and updated time of feed and writes
-// it as Atom.
-func writeFeed(w http.ResponseWriter, feed atomFeed, updates []models.FeedEntry) {
+// writeFeed writes a newest-first list of updates as Atom.
+func writeFeed(w http.ResponseWriter, path string, feed atomFeed, updates []models.FeedEntry) {
+	feed.XMLNS = atomNamespace
 	feed.Author = atomAuthor{Name: "Daniel Waters", URI: views.SiteURL + "/"}
+	feed.Links = []atomLink{
+		{Rel: "self", Type: "application/atom+xml", Href: views.SiteURL + path},
+		{Rel: "alternate", Type: "text/html", Href: feed.ID},
+	}
 	var newest time.Time
+	if len(updates) > 0 {
+		newest = updates[0].Date
+	}
+	feed.Updated = newest.Format(time.RFC3339)
 	for _, update := range updates {
-		if update.Date.After(newest) {
-			newest = update.Date
-		}
 		feed.Entries = append(feed.Entries, atomEntry{
 			ID:      update.ID(),
 			Title:   update.Name + " update",
@@ -99,7 +94,6 @@ func writeFeed(w http.ResponseWriter, feed atomFeed, updates []models.FeedEntry)
 			Summary: update.Note,
 		})
 	}
-	feed.Updated = newest.Format(time.RFC3339)
 
 	body, err := xml.MarshalIndent(feed, "", "  ")
 	if err != nil {
@@ -121,16 +115,18 @@ func (p Portfolio) UpdatesIndex(w http.ResponseWriter, r *http.Request) {
 		Total:    len(p.Updates),
 		FeedHref: "/feed.xml",
 	}
+	slug := r.URL.Query().Get("project")
 	for _, project := range p.Projects {
-		if len(project.Updates()) > 0 {
+		updates := project.Updates()
+		if len(updates) > 0 {
 			data.Filters = append(data.Filters, UpdateFilter{Slug: project.Slug, Name: project.Name})
 		}
-	}
-	if project, ok := p.findProject(r.URL.Query().Get("project")); ok {
-		data.Project = project.Slug
-		data.ProjectName = project.Name
-		data.Updates = project.Updates()
-		data.FeedHref = ProjectFeedPath(project.Slug)
+		if project.Slug == slug {
+			data.Project = slug
+			data.ProjectName = project.Name
+			data.Updates = updates
+			data.FeedHref = ProjectFeedPath(slug)
+		}
 	}
 	p.Templates.UpdatesIndex.Execute(w, r, data)
 }

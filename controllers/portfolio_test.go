@@ -21,7 +21,7 @@ func TestHomepageEscapesProjectContent(t *testing.T) {
 		Projects: []models.Project{{
 			Slug:            "example",
 			Name:            `A "quoted" <b>project</b>`,
-			Notes:           `Most recent work added <script>alert("unsafe")</script> & more.`,
+			Notes:           `Added <script>alert("unsafe")</script> & more.`,
 			LastUpdate:      "September 6, 2026",
 			FirstCommitDate: "2026-01-02",
 		}},
@@ -54,7 +54,7 @@ func keyboardPortfolio(t *testing.T, projects []models.Project) Portfolio {
 	fsys := fstest.MapFS{
 		"home/index.tmpl": {Data: []byte(
 			`{{ range .Keys }}[{{ .Slug }} {{ .Note }}]{{ end }}` +
-				`|{{ range .BlackKeys }}{{ .Pos }}{{ end }}` +
+				`|{{ range .BlackKeys }}{{ . }}{{ end }}` +
 				`|{{ range .Updates }}{{ .Slug }} {{ end }}` +
 				`|{{ .KeyCount }} {{ .RecentCount }}`)},
 	}
@@ -168,7 +168,7 @@ func TestSingleProjectWithoutScreenshotsOrLiveSite(t *testing.T) {
 			Slug:            "bare",
 			Name:            "Bare",
 			RepoURL:         "https://github.com/bitofbytes-io/bare",
-			Notes:           "Most recent work shipped the first version.",
+			Notes:           "Shipped the first version.",
 			LastUpdate:      "September 6, 2026",
 			FirstCommitDate: "2026-09-01",
 		}},

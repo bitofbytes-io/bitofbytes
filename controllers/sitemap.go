@@ -31,11 +31,10 @@ type sitemapURL struct {
 // one. The home page has no lastmod: it shows content that carries no date, so
 // any date would be a guess.
 func (p Portfolio) Sitemap(w http.ResponseWriter, r *http.Request) {
+	projects := models.SortByLastUpdate(p.Projects)
 	var newest time.Time
-	for _, project := range p.Projects {
-		if updated := project.UpdatedOn(); updated.After(newest) {
-			newest = updated
-		}
+	if len(projects) > 0 {
+		newest = projects[0].UpdatedOn()
 	}
 
 	set := sitemapURLSet{XMLNS: sitemapNamespace}
@@ -45,10 +44,10 @@ func (p Portfolio) Sitemap(w http.ResponseWriter, r *http.Request) {
 		sitemapEntry("/updates", newest),
 		sitemapEntry("/status", time.Time{}),
 	)
-	for _, project := range models.SortByLastUpdate(p.Projects) {
+	for _, project := range projects {
 		set.URLs = append(set.URLs, sitemapEntry("/projects/"+project.Slug, project.UpdatedOn()))
 	}
-	for _, project := range models.SortByLastUpdate(p.Projects) {
+	for _, project := range projects {
 		set.URLs = append(set.URLs, sitemapEntry(ProjectFeedPath(project.Slug), project.UpdatedOn()))
 	}
 

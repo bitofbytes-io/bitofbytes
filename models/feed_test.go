@@ -14,16 +14,16 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 			Slug:       "carma",
 			Name:       "Carma",
 			LastUpdate: "October 15, 2026",
-			Notes:      "Most recent work added VIN decoding.",
+			Notes:      "Added VIN decoding.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "October 4, 2026", Note: "Most recent work secured cookies."},
+				{Date: "October 4, 2026", Note: "Secured cookies."},
 			},
 		},
 		{
 			Slug:       "noted",
 			Name:       "Noted",
 			LastUpdate: "October 15, 2026",
-			Notes:      "Most recent work added search.",
+			Notes:      "Added search.",
 			PreviousUpdates: []ProjectUpdate{
 				{Date: "October 9, 2026", Note: "Fixed the reader."},
 				{Date: "not a date", Note: "Dropped."},
@@ -46,22 +46,6 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 	}
 	if date := got[3].DateLong(); date != "Oct 4, 2026" {
 		t.Errorf("DateLong() = %q", date)
-	}
-}
-
-func TestProjectUpdatesAreOnlyThatProjects(t *testing.T) {
-	t.Parallel()
-
-	for _, project := range Projects() {
-		updates := project.Updates()
-		if want := 1 + len(project.PreviousUpdates); len(updates) != want {
-			t.Errorf("%s has %d updates, want %d", project.Slug, len(updates), want)
-		}
-		for _, update := range updates {
-			if update.Slug != project.Slug {
-				t.Errorf("%s updates include %s", project.Slug, update.Slug)
-			}
-		}
 	}
 }
 

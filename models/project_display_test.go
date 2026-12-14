@@ -51,31 +51,16 @@ func TestProjectUpdatedWithin(t *testing.T) {
 	}
 }
 
-func TestProjectLatestNoteDropsLeadIn(t *testing.T) {
-	t.Parallel()
-
-	for _, tt := range []struct{ notes, want string }{
-		{"Most recent work improved search.", "Improved search."},
-		{"Most recent work: tidied the reader.", "Tidied the reader."},
-		{"Shipped the first version.", "Shipped the first version."},
-		{"", ""},
-	} {
-		if got := (Project{Notes: tt.notes}).LatestNote(); got != tt.want {
-			t.Errorf("LatestNote(%q) = %q, want %q", tt.notes, got, tt.want)
-		}
-	}
-}
-
 func TestProjectTimelineUpdatesKeepsThreeMostRecent(t *testing.T) {
 	t.Parallel()
 
 	p := Project{
 		LastUpdate: "September 25, 2026",
-		Notes:      "Most recent work improved search.",
+		Notes:      "Improved search.",
 		PreviousUpdates: []ProjectUpdate{
-			{Date: "September 6, 2026", Note: "Most recent work made rating saves reliable."},
-			{Date: "August 28, 2026", Note: "Most recent work refreshed the trophy room."},
-			{Date: "August 2, 2026", Note: "Most recent work added a license."},
+			{Date: "September 6, 2026", Note: "Made rating saves reliable."},
+			{Date: "August 28, 2026", Note: "Refreshed the trophy room."},
+			{Date: "August 2, 2026", Note: "Added a license."},
 		},
 	}
 	want := []ProjectUpdate{
@@ -86,7 +71,7 @@ func TestProjectTimelineUpdatesKeepsThreeMostRecent(t *testing.T) {
 	if got := p.TimelineUpdates(); !slices.Equal(got, want) {
 		t.Errorf("TimelineUpdates = %+v, want %+v", got, want)
 	}
-	if p.PreviousUpdates[0].Note != "Most recent work made rating saves reliable." {
+	if p.PreviousUpdates[0].Date != "September 6, 2026" {
 		t.Error("TimelineUpdates modified source data")
 	}
 }
@@ -95,8 +80,7 @@ func TestProjectListingHelpers(t *testing.T) {
 	t.Parallel()
 
 	p := Project{
-		Tech:       []string{"Go", "HTMX", "PostgreSQL", "Docker", "Goose"},
-		Highlights: []string{"One.", "Two."},
+		Tech: []string{"Go", "HTMX", "PostgreSQL", "Docker", "Goose"},
 		Screenshots: []ProjectScreenshot{
 			{Title: "Pending"},
 			{Title: "Home", Path: "/static/projects/x/home.png"},
@@ -110,9 +94,6 @@ func TestProjectListingHelpers(t *testing.T) {
 	}
 	if got := p.Thumbnail().Title; got != "Home" {
 		t.Errorf("Thumbnail = %q, want the first screenshot with an image", got)
-	}
-	if got := p.NumberedHighlights(); got[0].Numeral != "i." || got[1].Numeral != "ii." || got[1].Text != "Two." {
-		t.Errorf("NumberedHighlights = %+v", got)
 	}
 	if got := (Project{}).Thumbnail().Path; got != "" {
 		t.Errorf("Thumbnail without screenshots = %q, want empty", got)

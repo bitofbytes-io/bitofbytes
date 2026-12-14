@@ -31,34 +31,23 @@ type PortfolioTemplates struct {
 	NotFound      views.Page
 }
 
-// ProjectView is a project plus what depends on the current date.
-type ProjectView struct {
-	models.Project
-	Recent bool
-}
-
 // OctaveKey is one white key of the home page keyboard.
 type OctaveKey struct {
-	ProjectView
+	models.Project
 	Note string
-}
-
-// BlackKey is a decorative black key sitting on white-key boundary Pos.
-type BlackKey struct {
-	Pos int
 }
 
 type HomeData struct {
 	views.Meta
 	// Featured is the most recently updated project with a screenshot, other
 	// than this site itself; HasFeatured is false when there is none.
-	Featured    ProjectView
+	Featured    models.Project
 	HasFeatured bool
 	// Updates are the most recently updated projects other than Featured,
 	// newest first; they may be newer than Featured.
-	Updates   []ProjectView
+	Updates   []models.Project
 	Keys      []OctaveKey
-	BlackKeys []BlackKey
+	BlackKeys []int
 	// KeyCount is the number of keys as a capitalized word ("Eight").
 	KeyCount string
 	// RecentCount is the number of updates, across all projects, within
@@ -72,7 +61,8 @@ type HomeData struct {
 
 type ProjectsIndexData struct {
 	views.Meta
-	Projects []ProjectView
+	Projects []models.Project
+	now      time.Time
 	// Total is the number of projects before the technology filter.
 	Total int
 	Sort  string
@@ -86,6 +76,11 @@ type ProjectsIndexData struct {
 	ClearHref   string
 }
 
+// Recent reports whether the project gets the "Updated recently" badge.
+func (d ProjectsIndexData) Recent(project models.Project) bool {
+	return project.UpdatedWithin(d.now, models.RecentWindow)
+}
+
 // TechHref links to the projects that use tech, keeping the current sort.
 func (d ProjectsIndexData) TechHref(tech string) string {
 	return projectsHref(d.Sort, tech)
@@ -93,7 +88,7 @@ func (d ProjectsIndexData) TechHref(tech string) string {
 
 type ProjectDetailData struct {
 	views.Meta
-	Project ProjectView
+	Project models.Project
 	// Prev and Next are the neighbours in catalogue order, wrapping at the
 	// ends; HasNeighbors is false when there is no other project to link to.
 	Prev, Next   models.Project
@@ -137,12 +132,12 @@ const (
 
 var (
 	whiteNotes = []string{"C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"}
-	blackKeys  = []BlackKey{{1}, {2}, {4}, {5}, {6}}
+	blackKeys  = []int{1, 2, 4, 5, 6}
 	countWords = []string{"No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"}
 )
 
 func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
-	byUpdate := p.views(models.SortByLastUpdate(p.Projects))
+	byUpdate := models.SortByLastUpdate(p.Projects)
 
 	now := p.now()
 	recent := 0
@@ -157,18 +152,14 @@ func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
 	// The keyboard holds one octave: the most recently updated projects,
 	// laid out in the order they were started.
 	onKeys := byUpdate[:min(len(byUpdate), octaveSize)]
-	started := make([]models.Project, len(onKeys))
-	for i, project := range onKeys {
-		started[i] = project.Project
-	}
 	keys := make([]OctaveKey, 0, len(onKeys))
-	for i, project := range p.views(models.SortByFirstCommit(started)) {
-		keys = append(keys, OctaveKey{ProjectView: project, Note: whiteNotes[i]})
+	for i, project := range models.SortByFirstCommit(onKeys) {
+		keys = append(keys, OctaveKey{Project: project, Note: whiteNotes[i]})
 	}
-	var black []BlackKey
-	for _, key := range blackKeys {
-		if key.Pos < len(keys) {
-			black = append(black, key)
+	var black []int
+	for _, pos := range blackKeys {
+		if pos < len(keys) {
+			black = append(black, pos)
 		}
 	}
 
@@ -192,7 +183,7 @@ func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
 // featured project (the newest one with a screenshot that is not this site)
 // and the ledger: the homeUpdateCount newest projects other than the featured
 // one, so a project newer than Featured (such as this site) still appears.
-func latestUpdates(byUpdate []ProjectView) (featured ProjectView, ok bool, ledger []ProjectView) {
+func latestUpdates(byUpdate []models.Project) (featured models.Project, ok bool, ledger []models.Project) {
 	for _, project := range byUpdate {
 		if project.Slug != siteSlug && project.Thumbnail().Path != "" {
 			featured, ok = project, true
@@ -237,7 +228,8 @@ func (p Portfolio) ProjectsIndex(w http.ResponseWriter, r *http.Request) {
 
 	p.Templates.ProjectsIndex.Execute(w, r, ProjectsIndexData{
 		Meta:        projectsMeta(),
-		Projects:    p.views(projects),
+		Projects:    projects,
+		now:         p.now(),
 		Total:       len(p.Projects),
 		Sort:        sort,
 		Tech:        tech,
@@ -293,7 +285,7 @@ func (p Portfolio) ProjectDetail(w http.ResponseWriter, r *http.Request) {
 	prev, next, hasNeighbors := p.neighbors(project.Slug)
 	p.Templates.ProjectDetail.Execute(w, r, ProjectDetailData{
 		Meta:         projectMeta(project),
-		Project:      p.view(project),
+		Project:      project,
 		Prev:         prev,
 		Next:         next,
 		HasNeighbors: hasNeighbors,
@@ -342,19 +334,4 @@ func (p Portfolio) now() time.Time {
 		return p.Now()
 	}
 	return time.Now()
-}
-
-func (p Portfolio) view(project models.Project) ProjectView {
-	return ProjectView{
-		Project: project,
-		Recent:  project.UpdatedWithin(p.now(), models.RecentWindow),
-	}
-}
-
-func (p Portfolio) views(projects []models.Project) []ProjectView {
-	out := make([]ProjectView, len(projects))
-	for i, project := range projects {
-		out[i] = p.view(project)
-	}
-	return out
 }
