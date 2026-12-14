@@ -1,7 +1,5 @@
 .PHONY: configure-image run local build-github lint test check vuln js-check
 
-# Keep in sync with .github/workflows/pr-checks.yml (golangci/golangci-lint-action version).
-GOLANGCI_LINT_VERSION ?= v2.15.0
 # Pinned to match the sibling repos (dined, noted); never @latest.
 GOVULNCHECK_VERSION ?= v1.7.0
 
