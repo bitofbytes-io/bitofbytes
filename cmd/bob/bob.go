@@ -23,17 +23,12 @@ var (
 )
 
 func main() {
-	// load config
 	cfg, err := config.LoadEnvConfig()
 	if err != nil {
 		fatal("load configuration", err)
 	}
 
-	logger, err := config.NewLogger(cfg.Logging)
-	if err != nil {
-		fatal("initialize logger", err)
-	}
-
+	logger := config.NewLogger(cfg.Logging)
 	slog.SetDefault(logger)
 
 	if err := run(cfg, logger); err != nil {
@@ -58,9 +53,47 @@ func run(cfg config.Config, logger *slog.Logger) error {
 
 	m := metrics.New()
 	projectStatus := status.New()
-	srv := &http.Server{
-		Addr:              cfg.Server.Address,
-		Handler:           server.New(cfg, logger, m, "static", assetVersion(), projectStatus),
+	site := server.New(cfg, logger, m, "static", assetVersion(), projectStatus)
+
+	// Bind first so an address clash only disables metrics.
+	ln, err := net.Listen("tcp", cfg.ServerAddr)
+	if err != nil {
+		return err
+	}
+
+	var background sync.WaitGroup
+	background.Go(func() { projectStatus.Run(ctx) })
+	background.Go(func() { serveMetrics(ctx, cfg.MetricsAddr, m, logger) })
+
+	logger.Info("Starting the server", "address", cfg.ServerAddr, "version", version, "revision", revision)
+	err = serve(ctx, ln, site, logger)
+	stop()
+	background.Wait()
+	return err
+}
+
+func serveMetrics(ctx context.Context, addr string, m *metrics.Metrics, logger *slog.Logger) {
+	if addr == "" {
+		logger.Info("Metrics listener disabled")
+		return
+	}
+
+	logger.Info("Starting the metrics listener", "address", addr)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", addr)
+	if err == nil {
+		err = serve(ctx, ln, m.Handler(), logger)
+	}
+	if err != nil {
+		logger.Error("metrics listener failed", "address", addr, "error", err)
+	}
+}
+
+// serve runs either listener until it fails or ctx is done, then gives
+// in-flight requests time to finish.
+func serve(ctx context.Context, ln net.Listener, handler http.Handler, logger *slog.Logger) error {
+	server := &http.Server{
+		Handler:           handler,
 		ReadTimeout:       5 * time.Second,
 		ReadHeaderTimeout: 2 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -68,30 +101,6 @@ func run(cfg config.Config, logger *slog.Logger) error {
 		MaxHeaderBytes:    1 << 20,
 	}
 
-	// Bind the public listener before the metrics one, so an address clash
-	// always fails the optional metrics listener rather than the site.
-	ln, err := net.Listen("tcp", srv.Addr)
-	if err != nil {
-		return err
-	}
-
-	var background sync.WaitGroup
-	background.Go(func() { projectStatus.Run(ctx) })
-	// The metrics listener is internal only and never fatal: it follows the
-	// public server's lifecycle and is shut down when serve returns.
-	background.Go(func() { m.Serve(ctx, cfg.Metrics.Address, logger) })
-
-	logger.Info("Starting the server", "address", cfg.Server.Address, "version", version, "revision", revision)
-
-	err = serve(ctx, srv, ln, logger)
-	stop()
-	background.Wait()
-	return err
-}
-
-// serve runs server on ln until it fails or ctx is done, then shuts it down
-// gracefully.
-func serve(ctx context.Context, server *http.Server, ln net.Listener, logger *slog.Logger) error {
 	errs := make(chan error, 1)
 	go func() { errs <- server.Serve(ln) }()
 
@@ -101,7 +110,7 @@ func serve(ctx context.Context, server *http.Server, ln net.Listener, logger *sl
 	case <-ctx.Done():
 	}
 
-	logger.Info("Shutting down the server")
+	logger.Info("Shutting down the server", "address", ln.Addr().String())
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return server.Shutdown(shutdownCtx)

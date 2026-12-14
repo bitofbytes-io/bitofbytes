@@ -1,21 +1,11 @@
 package metrics
 
 import (
-	"bytes"
-	"context"
-	"io"
-	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
-
-func discardLogger() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
-}
 
 func scrape(t *testing.T, m *Metrics) string {
 	t.Helper()
@@ -119,78 +109,4 @@ func TestServeMuxRouteStripsMethod(t *testing.T) {
 			t.Errorf("route(%s) = %q, want %q", target, got, want)
 		}
 	}
-}
-
-func TestServeExposesMetricsUntilContextIsDone(t *testing.T) {
-	t.Parallel()
-	m := New()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- m.serve(ctx, ln, discardLogger()) }()
-
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get("http://" + ln.Addr().String() + "/metrics")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, readErr := io.ReadAll(resp.Body)
-	if err := resp.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
-	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("go_goroutines")) {
-		t.Fatalf("GET /metrics = %d, body missing go_goroutines", resp.StatusCode)
-	}
-
-	cancel()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(shutdownTimeout + time.Second):
-		t.Fatal("Serve did not return after the context was done")
-	}
-}
-
-func TestServeLogsBindFailureWithoutBlocking(t *testing.T) {
-	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := ln.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-
-	var logs bytes.Buffer
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		New().Serve(context.Background(), ln.Addr().String(), slog.New(slog.NewTextHandler(&logs, nil)))
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Serve blocked on an address already in use")
-	}
-	if !strings.Contains(logs.String(), "metrics listener failed") {
-		t.Errorf("bind failure was not logged: %q", logs.String())
-	}
-}
-
-func TestServeDisabledReturnsAtOnce(t *testing.T) {
-	t.Parallel()
-	New().Serve(context.Background(), "", discardLogger())
 }

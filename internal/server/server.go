@@ -63,7 +63,7 @@ func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir s
 	r.HandleFunc("GET /", portfolio.NotFound)
 
 	var handler http.Handler = r
-	handler = middleware.SecureHeaders(cfg.HTTPS.Secure)(handler)
+	handler = middleware.SecureHeaders(cfg.EnableHSTS)(handler)
 	handler = middleware.RequestLogger(logger)(handler)
 	// Outermost, so latency covers every middleware.
 	// /metrics is not routed here; it is served only on the metrics listener.

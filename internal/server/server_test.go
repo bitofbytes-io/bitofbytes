@@ -16,12 +16,9 @@ import (
 )
 
 func newTestHandler() http.Handler {
-	var cfg config.Config
-	cfg.HTTPS.Secure = false
-
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	return New(cfg, logger, metrics.New(), "../../static", testAssetVersion, status.New())
+	return New(config.Config{}, logger, metrics.New(), "../../static", testAssetVersion, status.New())
 }
 
 const testAssetVersion = "testrev"
