@@ -1,13 +1,17 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,33 +147,197 @@ func TestLightSchemeTokensMatchDesignSystem(t *testing.T) {
 	}
 }
 
-var (
-	viewerCaptionLight = regexp.MustCompile(`(?s)@media \(prefers-color-scheme: light\) \{\s*\.nc-viewer__caption \{([^}]*)\}`)
-	inlineProp         = regexp.MustCompile(`(--[\w-]+):\s*([^;]+?)\s*;`)
-)
+// A cssRule is one style rule: its selectors and declarations, the @media
+// conditions it sits in, and the rank of its cascade layer.
+type cssRule struct {
+	media     []string
+	layer     int
+	selectors []string
+	decls     [][2]string
+}
+
+// Unlayered rules beat every cascade layer.
+const unlayered = math.MaxInt
+
+var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+
+// parseCSS flattens a stylesheet's @media and @layer blocks into its style
+// rules in source order. It reads what styles.css uses, not all of CSS, but
+// it does not depend on whitespace or line breaks.
+func parseCSS(css string) []cssRule {
+	var rules []cssRule
+	layers := map[string]int{}
+	var walk func(s string, media []string, layer int)
+	walk = func(s string, media []string, layer int) {
+		for {
+			open := strings.IndexByte(s, '{')
+			if open < 0 {
+				return
+			}
+			end, depth := open, 0
+			for ; end < len(s); end++ {
+				if s[end] == '{' {
+					depth++
+				} else if s[end] == '}' {
+					if depth--; depth == 0 {
+						break
+					}
+				}
+			}
+			prelude := s[:open]
+			if i := strings.LastIndexAny(prelude, ";}"); i >= 0 {
+				prelude = prelude[i+1:]
+			}
+			prelude = strings.Join(strings.Fields(prelude), " ")
+			body := s[open+1 : min(end, len(s))]
+			s = s[min(end+1, len(s)):]
+			switch {
+			case strings.HasPrefix(prelude, "@media "):
+				walk(body, append(slices.Clip(media), strings.TrimPrefix(prelude, "@media ")), layer)
+			case strings.HasPrefix(prelude, "@layer"):
+				name := strings.TrimSpace(strings.TrimPrefix(prelude, "@layer"))
+				if _, ok := layers[name]; !ok {
+					layers[name] = len(layers)
+				}
+				walk(body, media, layers[name])
+			case strings.HasPrefix(prelude, "@"):
+				// Other at-rules (@font-face, @keyframes) style no elements.
+			default:
+				r := cssRule{media: media, layer: layer}
+				for sel := range strings.SplitSeq(prelude, ",") {
+					r.selectors = append(r.selectors, strings.TrimSpace(sel))
+				}
+				for decl := range strings.SplitSeq(body, ";") {
+					if name, value, ok := strings.Cut(decl, ":"); ok {
+						r.decls = append(r.decls, [2]string{strings.TrimSpace(name), strings.TrimSpace(value)})
+					}
+				}
+				rules = append(rules, r)
+			}
+		}
+	}
+	walk(cssComment.ReplaceAllString(css, ""), nil, unlayered)
+	return rules
+}
+
+type element struct {
+	tag     string
+	classes []string
+}
+
+// specificity returns the specificity of sel (1 for a class or :root, 0 for a
+// type or *) and whether e matches it. Compound and descendant selectors never
+// match: no rule that sets the caption's colours uses one.
+func (e element) specificity(sel string) (int, bool) {
+	switch {
+	case sel == "*":
+		return 0, true
+	case sel == ":root":
+		return 1, e.tag == "html"
+	case strings.HasPrefix(sel, ".") && !strings.ContainsAny(sel[1:], ".:[ >+~"):
+		return 1, slices.Contains(e.classes, sel[1:])
+	default:
+		return 0, sel == e.tag
+	}
+}
+
+var varRef = regexp.MustCompile(`var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*?)\s*)?\)`)
+
+// resolveVars substitutes each var() in v with its custom property from props,
+// or with its fallback when props lacks it.
+func resolveVars(v string, props map[string]string) string {
+	for range 10 { // custom properties may refer to other custom properties
+		next := varRef.ReplaceAllStringFunc(v, func(ref string) string {
+			m := varRef.FindStringSubmatch(ref)
+			if p, ok := props[m[1]]; ok {
+				return p
+			}
+			return m[2]
+		})
+		if next == v {
+			break
+		}
+		v = next
+	}
+	return v
+}
+
+// computedStyle returns the computed colour and custom properties of the last
+// element of path (the root first) when only the given @media conditions hold.
+// Declarations cascade by layer, specificity, then source order; colour and
+// custom properties inherit, and var() resolves on the element that declares it.
+func computedStyle(rules []cssRule, media []string, path ...element) map[string]string {
+	style := map[string]string{}
+	for _, e := range path {
+		type match struct{ layer, spec int }
+		won := map[string]match{}
+		declared := map[string]string{}
+		for _, r := range rules {
+			if slices.ContainsFunc(r.media, func(c string) bool { return !slices.Contains(media, c) }) {
+				continue
+			}
+			spec := -1
+			for _, sel := range r.selectors {
+				if s, ok := e.specificity(sel); ok && s > spec {
+					spec = s
+				}
+			}
+			if spec < 0 {
+				continue
+			}
+			m := match{r.layer, spec}
+			for _, d := range r.decls {
+				name := d[0]
+				if name != "color" && !strings.HasPrefix(name, "--") {
+					continue
+				}
+				prev, seen := won[name]
+				if !seen || cmp.Or(cmp.Compare(m.layer, prev.layer), cmp.Compare(m.spec, prev.spec)) >= 0 {
+					won[name], declared[name] = m, d[1]
+				}
+			}
+		}
+		props := maps.Clone(style)
+		maps.Copy(props, declared)
+		for name, v := range props {
+			if _, ok := declared[name]; ok {
+				style[name] = resolveVars(v, props)
+			}
+		}
+	}
+	return style
+}
 
 // The screenshot viewer is a dark scrim in both schemes, so in the light scheme
-// its caption must keep the dark scheme's ink or the title disappears.
+// its caption must keep the dark scheme's colours or the title disappears.
 func TestViewerCaptionKeepsDarkInkInLightScheme(t *testing.T) {
 	t.Parallel()
 	css, err := os.ReadFile("../../static/styles.css")
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, caption := rootBlock.FindSubmatch(css), viewerCaptionLight.FindSubmatch(css)
-	if root == nil || caption == nil {
-		t.Fatal("missing :root block or light-scheme .nc-viewer__caption override")
+	rules := parseCSS(string(css))
+	dark, light := []string(nil), []string{"(prefers-color-scheme: light)"}
+
+	root := element{tag: "html"}
+	if d, l := computedStyle(rules, dark, root)["--ink"], computedStyle(rules, light, root)["--ink"]; d == "" || d == l {
+		t.Fatalf("root --ink is %q in the dark scheme and %q in the light one, want two different colours", d, l)
 	}
-	dark, overrides := map[string]string{}, map[string]string{}
-	for _, m := range customProp.FindAllSubmatch(root[1], -1) {
-		dark[string(m[1])] = normaliseToken(string(m[2]))
-	}
-	for _, m := range inlineProp.FindAllSubmatch(caption[1], -1) {
-		overrides[string(m[1])] = normaliseToken(string(m[2]))
-	}
-	for _, name := range []string{"--ink", "--ink-subtle"} {
-		if overrides[name] != dark[name] {
-			t.Errorf("light .nc-viewer__caption %s = %q, want the dark scheme's %q", name, overrides[name], dark[name])
+
+	// The viewer's markup, as static/screenshot-viewer.js builds it.
+	caption := []element{root, {tag: "body"}, {tag: "dialog", classes: []string{"nc-viewer"}}, {tag: "p", classes: []string{"nc-viewer__caption"}}}
+	for _, part := range []element{
+		{tag: "b", classes: []string{"nc-viewer__title"}},
+		{tag: "span", classes: []string{"nc-viewer__note"}},
+		{tag: "span", classes: []string{"nc-viewer__count"}},
+	} {
+		path := append(slices.Clone(caption), part)
+		want := normaliseToken(computedStyle(rules, dark, path...)["color"])
+		got := normaliseToken(computedStyle(rules, light, path...)["color"])
+		if want == "" || strings.Contains(want, "VAR(") {
+			t.Errorf(".%s has no resolved colour in the dark scheme: %q", part.classes[0], want)
+		} else if got != want {
+			t.Errorf("light .%s color = %q, want the dark scheme's %q", part.classes[0], got, want)
 		}
 	}
 }
