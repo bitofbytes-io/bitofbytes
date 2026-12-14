@@ -21,7 +21,7 @@ func TestPublicRequestsAreRecordedByRoutePattern(t *testing.T) {
 	m := metrics.New()
 	handler := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), m, "../../static", testAssetVersion, status.New())
 
-	for _, path := range []string{"/", "/projects/carma", "/projects/noted", "/static/styles.css", "/does-not-exist", "/health", "/ready"} {
+	for _, path := range []string{"/", "/projects/carma", "/projects/noted", "/static/styles.css", "/does-not-exist", "/health", "/healthz", "/ready"} {
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
 	}
 
@@ -44,7 +44,7 @@ func TestPublicRequestsAreRecordedByRoutePattern(t *testing.T) {
 			t.Errorf("metrics output missing %q", want)
 		}
 	}
-	for _, raw := range []string{"/projects/carma", "/static/styles.css", "/does-not-exist", `route="/health"`, `route="/ready"`} {
+	for _, raw := range []string{"/projects/carma", "/static/styles.css", "/does-not-exist", `route="/health"`, `route="/healthz"`, `route="/ready"`} {
 		if strings.Contains(body, raw) {
 			t.Errorf("metrics output contains %q", raw)
 		}
