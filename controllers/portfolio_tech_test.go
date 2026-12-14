@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -40,22 +41,49 @@ func getProjects(t *testing.T, url string) string {
 	return rr.Body.String()
 }
 
+// projectRow matches a row's title heading, capturing the project name and the
+// rest of the heading, where the badge sits. Whitespace between the tags is
+// allowed, so reformatting the template does not change what it matches.
+var projectRow = regexp.MustCompile(`(?s)<h2 class="nc-row__title">\s*<a href="/projects/[^"]*">\s*([^<]*?)\s*</a>(.*?)</h2>`)
+
 // projectRows lists names in display order, marking recent updates with *.
 func projectRows(body string) string {
 	var names []string
-	for _, line := range strings.Split(body, "\n") {
-		_, rest, ok := strings.Cut(line, `<h2 class="nc-row__title"><a href="/projects/`)
-		if !ok {
-			continue
-		}
-		_, name, _ := strings.Cut(rest, `">`)
-		name, badge, _ := strings.Cut(name, "</a>")
-		if strings.Contains(badge, "Updated recently") {
+	for _, m := range projectRow.FindAllStringSubmatch(body, -1) {
+		name := m[1]
+		if strings.Contains(m[2], "Updated recently") {
 			name += "*"
 		}
 		names = append(names, name)
 	}
 	return strings.Join(names, " ")
+}
+
+// The checked-in template keeps each heading on one line, so the reflowed
+// markup is covered here rather than by the rendered page.
+func TestProjectRowsIgnoresLineBreaks(t *testing.T) {
+	t.Parallel()
+	const want = "Site* Carma Dined*"
+	for _, body := range []string{
+		`<h2 class="nc-row__title"><a href="/projects/site">Site</a><span class="nc-badge">Updated recently</span></h2>
+<h2 class="nc-row__title"><a href="/projects/carma">Carma</a></h2>
+<h2 class="nc-row__title"><a href="/projects/dined">Dined</a><span class="nc-badge">Updated recently</span></h2>`,
+		`<h2 class="nc-row__title">
+    <a href="/projects/site">
+        Site
+    </a>
+    <span class="nc-badge">Updated recently</span>
+</h2>
+<h2 class="nc-row__title">
+    <a href="/projects/carma">Carma</a>
+</h2>
+<h2 class="nc-row__title"><a href="/projects/dined">Dined</a>
+    <span class="nc-badge">Updated recently</span></h2>`,
+	} {
+		if got := projectRows(body); got != want {
+			t.Errorf("projectRows(%q) = %q, want %q", body, got, want)
+		}
+	}
 }
 
 func TestProjectsIndexSortsAndFiltersByTech(t *testing.T) {
