@@ -129,7 +129,9 @@
         )
         if (voice.released) voice.release()
       })
-      return () => {
+      return (cancelled) => {
+        // A short tap still gets its attack. A cancelled gesture never should.
+        if (cancelled && !voice.release) return finish()
         voice.released = true
         voice.release?.()
       }
@@ -240,7 +242,7 @@
   const echoLayer = document.querySelector('#echo')
   function echo(key) {
     if (still.matches || !echoLayer.animate) return
-    const { x, y } = key.parentNode.transform.baseVal.getItem(0).matrix
+    const { e: x, f: y } = key.parentNode.transform.baseVal.getItem(0).matrix
     const sharp = key.classList.contains('sharp')
     const cx = x + (sharp ? 164 : 171)
     const cy = Math.max(337 + 18 * Math.cos(Number(key.dataset.note)), y + 205)
@@ -326,17 +328,17 @@
   // A physical key and a pointer can hold the same note at the same time.
   // Release its voice only when the last input lifts.
   const held = new Map()
-  function release(input) {
+  function release(input, cancelled = false) {
     const key = held.get(input)
     if (!key) return
     held.delete(input)
     if ([...held.values()].includes(key)) return
-    key.releaseNote()
+    key.releaseNote(cancelled)
     delete key.releaseNote
     key.classList.remove('lit')
   }
   function releaseAll() {
-    for (const input of held.keys()) release(input)
+    for (const input of held.keys()) release(input, true)
   }
   function press(input, key) {
     if (held.get(input) === key) return
@@ -365,7 +367,7 @@
     if (keyboard.hasPointerCapture(e.pointerId)) touchKey(e)
   }
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    keyboard.addEventListener(event, (e) => release(e.pointerId))
+    keyboard.addEventListener(event, (e) => release(e.pointerId, event !== 'pointerup'))
   }
   keyboard.onclick = (e) => {
     // Assistive technology can activate a key without a corresponding keyup.
