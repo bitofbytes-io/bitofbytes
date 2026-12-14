@@ -59,6 +59,33 @@ func projectRows(body string) string {
 	return strings.Join(names, " ")
 }
 
+// The checked-in template keeps each heading on one line, so the reflowed
+// markup is covered here rather than by the rendered page.
+func TestProjectRowsIgnoresLineBreaks(t *testing.T) {
+	t.Parallel()
+	const want = "Site* Carma Dined*"
+	for _, body := range []string{
+		`<h2 class="nc-row__title"><a href="/projects/site">Site</a><span class="nc-badge">Updated recently</span></h2>
+<h2 class="nc-row__title"><a href="/projects/carma">Carma</a></h2>
+<h2 class="nc-row__title"><a href="/projects/dined">Dined</a><span class="nc-badge">Updated recently</span></h2>`,
+		`<h2 class="nc-row__title">
+    <a href="/projects/site">
+        Site
+    </a>
+    <span class="nc-badge">Updated recently</span>
+</h2>
+<h2 class="nc-row__title">
+    <a href="/projects/carma">Carma</a>
+</h2>
+<h2 class="nc-row__title"><a href="/projects/dined">Dined</a>
+    <span class="nc-badge">Updated recently</span></h2>`,
+	} {
+		if got := projectRows(body); got != want {
+			t.Errorf("projectRows(%q) = %q, want %q", body, got, want)
+		}
+	}
+}
+
 func TestProjectsIndexSortsAndFiltersByTech(t *testing.T) {
 	t.Parallel()
 	const updated = "Site* Dined* Carma Noted"
