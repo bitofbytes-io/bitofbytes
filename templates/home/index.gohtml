@@ -1,38 +1,58 @@
 {{ template "header" . }}
 <main>
-    <section class="nc-wrap nc-home-hero" aria-label="About Daniel">
-        <p class="nc-eyebrow">Daniel Waters · Senior Software Engineer · Raleigh, NC</p>
-        <h1 class="nc-heading nc-heading--hero">Real-time video at work.<br><span class="nc-em">Small apps</span> at home.</h1>
-        <p class="nc-lead">I build live video and real-time collaboration software at Cisco. After hours I play piano, lose evenings to videogames, and write small apps for everyday life. {{ .KeyCount }} of them live below, one per key.</p>
-        <div class="nc-actions">
-            <a class="nc-btn nc-btn--primary" href="/projects">See the projects
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-            <a class="nc-btn nc-btn--secondary" href="/static/daniel-waters-resume.pdf" data-umami-event="resume-click" data-umami-event-location="home-hero">Resume (PDF)</a>
+    <section class="nc-wrap nc-home-hero" aria-labelledby="name">
+        <div class="nc-bio">
+            <h1 id="name">Daniel<br> <em class="nc-em">Waters</em></h1>
+            <p>I’m a senior software engineer at Cisco, building live video tools in Raleigh, NC. After work, I play piano and make apps for my family.</p>
+            <div class="nc-links">
+                <a href="#projects">View projects <span aria-hidden="true">↓</span></a>
+                <a href="https://github.com/bitofbytes-io">GitHub <span aria-hidden="true">↗</span></a>
+                <a class="nc-mobile-resume" href="/static/daniel-waters-resume.pdf" data-umami-event="resume-click" data-umami-event-location="home-hero">Résumé</a>
+            </div>
+        </div>
+        <div class="nc-instrument">
+            <div class="nc-water" aria-hidden="true">
+                <picture>
+                    <source media="(prefers-color-scheme: light)" srcset="/static/piano/day.webp">
+                    <img src="/static/piano/lake.webp" alt="" width="2200" height="1200" fetchpriority="high">
+                </picture>
+                <svg id="echo" viewBox="-200 -75 1100 600"></svg>
+            </div>
+            {{ template "keyboard" }}
+            <div class="nc-controls" hidden>
+                <button type="button" id="phrase">
+                    <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M9 6.5 18 12 9 17.5Z"/><rect x="8" y="8" width="8" height="8"/></svg>
+                    <span>Play a melody</span>
+                </button>
+                <button type="button" id="guide" aria-expanded="false" aria-controls="key-help">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8"/></svg>
+                    Key guide
+                </button>
+                <button type="button" data-nc-sound aria-pressed="true" aria-label="Piano sound" title="Mute piano">
+                    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 5 6 9H3v6h3l5 4Z"/>
+                        <path class="sound-on" d="M15 9a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/>
+                        <path class="sound-off" d="m15 9 6 6m0-6-6 6"/>
+                    </svg>
+                </button>
+            </div>
+            <p id="audio-error" role="status" hidden>Sound is unavailable. Try again when the audio loads.</p>
+            <div id="key-help" hidden>
+                <p id="instructions">Hold a key to sustain it. Use the letters and numbers shown, or move with the arrow keys and play with Space or Enter.</p>
+                <label><input id="shortcuts" type="checkbox" checked> Use letter and number shortcuts</label>
+            </div>
         </div>
     </section>
-
-    <section class="nc-wrap nc-octave-section" aria-label="{{ .KeyCount }} side projects, one octave">
-        <div class="nc-octave nc-octave--keys-{{ len .Keys }}" data-nc-octave>
-            <div class="nc-octave__keys">
-                {{ range .Keys }}
-                <a class="nc-key" href="/projects/{{ .Slug }}" data-note="{{ .Note }}">
-                    <span class="nc-key__name">{{ .Name }}</span>
-                    <span class="nc-key__since">{{ .StartedKey }}</span>
-                </a>
-                {{ end }}
-            </div>
-            {{ range .BlackKeys }}<div class="nc-black nc-black--pos-{{ . }}" aria-hidden="true"></div>{{ end }}
+    <section id="projects" class="nc-wrap" aria-labelledby="selected-title">
+        <div class="nc-selection-head">
+            <h2 class="nc-heading nc-heading--section" id="selected-title">Selected projects</h2>
+            <a href="/projects">All projects ({{ .Total }}) <span aria-hidden="true">→</span></a>
         </div>
-        <div class="nc-octave__caption">
-            <p class="nc-legend">
-                <span>{{ .KeyCount }} side projects, one octave. <span class="nc-desktop-only">Left to right</span><span class="nc-phone-only">Top to bottom</span> in the order I started them.</span>
-            </p>
-            <button type="button" class="nc-sound" data-nc-sound aria-pressed="true">
-                <svg class="nc-sound__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-                <svg class="nc-sound__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"></path><path d="M16 9l5 6M21 9l-5 6"></path></svg>
-                <span><span class="nc-desktop-only">Hover to play · </span><span class="nc-phone-only">Tap to play · </span><span data-nc-sound-label>Sound on</span></span>
-            </button>
-        </div>
+        {{ range .Selected }}
+        <a class="nc-selection" href="/projects/{{ .Slug }}">
+            <strong>{{ .Name }}</strong><span>{{ or .Summary .Tagline }}</span><span aria-hidden="true">↗</span>
+        </a>
+        {{ end }}
     </section>
 
     <section class="nc-wrap nc-section" aria-labelledby="latest-title">
@@ -64,14 +84,14 @@
         </div>
     </section>
 
-    <section class="nc-band" aria-labelledby="hobbies-title">
+    <section class="nc-band" id="about" aria-labelledby="hobbies-title">
         <div class="nc-wrap nc-band__inner">
             <h2 class="nc-heading nc-heading--section" id="hobbies-title">Off the clock, <span class="nc-em">mostly keys.</span></h2>
             <div class="nc-now">
                 <div class="nc-now__item">
                     <span class="nc-now__label">Programming{{ with .Activities.Building }} · building now{{ end }}</span>
                     {{ with .Activities.Building }}<span class="nc-now__value">{{ . }}</span>{{ end }}
-                    <p class="nc-now__copy">Real-time video at work; small, private apps at home. Mostly Go and PostgreSQL, each one scratching a household itch.</p>
+                    <p class="nc-now__copy">I build video tools at work and small apps at home. Most of my projects use Go and PostgreSQL.</p>
                 </div>
                 <div class="nc-now__item">
                     <span class="nc-now__label">Piano{{ with .Activities.Practicing }} · on the stand{{ end }}</span>
@@ -88,3 +108,80 @@
     </section>
 </main>
 {{ template "footer" }}
+
+{{ define "keyboard" }}
+<svg id="keyboard" viewBox="0 0 760 500" role="img" aria-label="A two-octave piano over a moonlit lake">
+    <defs>
+        <linearGradient id="ivory" x2=".75" y2="1">
+            <stop offset="0" stop-color="#a6bfeb"/><stop offset=".333" stop-color="#d1e1fa"/><stop offset=".667" stop-color="#f4f6fd"/><stop offset="1" stop-color="#e8effe"/>
+        </linearGradient>
+        <linearGradient id="front" x2=".75" y2="1">
+            <stop offset="0" stop-color="#b2cae8"/><stop offset=".333" stop-color="#90acdc"/><stop offset=".667" stop-color="#7896c8"/><stop offset="1" stop-color="#6586b6"/>
+        </linearGradient>
+        <linearGradient id="side" x2=".75" y2="1">
+            <stop offset="0" stop-color="#2e4674"/><stop offset=".333" stop-color="#435f90"/><stop offset=".667" stop-color="#617eaf"/><stop offset="1" stop-color="#3f5d92"/>
+        </linearGradient>
+        <linearGradient id="scarlet" x2=".75" y2="1">
+            <stop offset="0" stop-color="#3868bc"/><stop offset=".333" stop-color="#5189ef"/><stop offset=".667" stop-color="#72a4ff"/><stop offset="1" stop-color="#9dc6ff"/>
+        </linearGradient>
+        <linearGradient id="redFront" x2=".75" y2="1">
+            <stop offset="0" stop-color="#6397ed"/><stop offset=".333" stop-color="#396bcb"/><stop offset=".667" stop-color="#325caa"/><stop offset="1" stop-color="#1c4486"/>
+        </linearGradient>
+        <linearGradient id="redSide" x2=".75" y2="1">
+            <stop offset="0" stop-color="#1a376e"/><stop offset=".333" stop-color="#33579e"/><stop offset=".667" stop-color="#4073ce"/><stop offset="1" stop-color="#2f5895"/>
+        </linearGradient>
+        <linearGradient id="ebony" x2=".75" y2="1">
+            <stop offset="0" stop-color="#172a49"/><stop offset=".333" stop-color="#243859"/><stop offset=".667" stop-color="#12233d"/><stop offset="1" stop-color="#08152a"/>
+        </linearGradient>
+        <linearGradient id="blackFront" x2=".75" y2="1">
+            <stop offset="0" stop-color="#32476e"/><stop offset=".333" stop-color="#172946"/><stop offset=".667" stop-color="#0b1931"/><stop offset="1" stop-color="#14223a"/>
+        </linearGradient>
+        <linearGradient id="blackSide" x2=".75" y2="1">
+            <stop offset="0" stop-color="#040b17"/><stop offset=".333" stop-color="#0c172a"/><stop offset=".667" stop-color="#030915"/><stop offset="1" stop-color="#07142e"/>
+        </linearGradient>
+        <linearGradient id="strike" x2=".75" y2="1">
+            <stop offset="0" stop-color="#375db2"/><stop offset=".333" stop-color="#6090f1"/><stop offset=".667" stop-color="#92c1ff"/><stop offset="1" stop-color="#cee6ff"/>
+        </linearGradient>
+        <filter id="shade" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.4"/></filter>
+        <g id="natural">
+            <path class="piano-side" d="M0 0 155 156V191L0 35Z"/>
+            <path class="piano-front" d="M155 156 189.8 143.5V177Q189.8 179 187 180L158 191Q155 192 155 189Z"/>
+            <path class="piano-top" d="M0 0 34.8-12.5 189.8 143.5 155 156Z"/>
+            <path fill="none" stroke="#fff" opacity=".78" stroke-width="1.6" d="M1 1 155 156 189 144"/>
+        </g>
+        <g id="accidental">
+            <path d="M-3 22 19 14 127 114 97 127Z" fill="#0b1836" opacity=".54" filter="url(#shade)" pointer-events="none"/>
+            <path class="piano-side" d="M0 1 95 92 99 115 0 20Z"/>
+            <path class="piano-front" d="M95 92 116 84 121 106Q121 108 119 109L101 116Q99 116 99 114Z"/>
+            <path class="piano-top" d="M0 1 21-7 116 84 95 92Z"/>
+            <path fill="none" stroke="#fff" stroke-opacity=".3" d="M1 2 95 92 116 84"/>
+        </g>
+    </defs>
+    <!-- Paint from high to low, then overlay the sharps. Coordinates are fixed in the viewBox. -->
+    <g transform="translate(537 48.89)"><g class="key" data-note="24"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">I</text></g></g>
+    <g transform="translate(500 72.73)"><g class="key" data-note="23"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">U</text></g></g>
+    <g transform="translate(463 94.54)"><g class="key" data-note="21"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">Y</text></g></g>
+    <g transform="translate(426 112.31)"><g class="key" data-note="19"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">T</text></g></g>
+    <g transform="translate(389 125.00)"><g class="key" data-note="17"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">R</text></g></g>
+    <g transform="translate(352 132.75)"><g class="key" data-note="16"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">E</text></g></g>
+    <g transform="translate(315 136.86)"><g class="key" data-note="14"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">W</text></g></g>
+    <g transform="translate(278 129.49)"><g class="key middle" data-note="12"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">Q</text></g></g>
+    <g transform="translate(241 143.17)"><g class="key" data-note="11"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">M</text></g></g>
+    <g transform="translate(204 150.15)"><g class="key" data-note="9"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">N</text></g></g>
+    <g transform="translate(167 161.91)"><g class="key" data-note="7"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">B</text></g></g>
+    <g transform="translate(130 178.83)"><g class="key" data-note="5"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">V</text></g></g>
+    <g transform="translate(93 200.05)"><g class="key" data-note="4"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">C</text></g></g>
+    <g transform="translate(56 223.70)"><g class="key" data-note="2"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">X</text></g></g>
+    <g transform="translate(19 247.35)"><g class="key" data-note="0"><use href="#natural"/><text transform="translate(173 175) rotate(-20)">Z</text></g></g>
+    <g transform="translate(489 60.64)"><g class="key sharp" data-note="22"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">7</text></g></g>
+    <g transform="translate(452 80.43)"><g class="key sharp" data-note="20"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">6</text></g></g>
+    <g transform="translate(415 95.66)"><g class="key sharp" data-note="18"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">5</text></g></g>
+    <g transform="translate(341 111.80)"><g class="key sharp" data-note="15"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">3</text></g></g>
+    <g transform="translate(304 115.18)"><g class="key sharp" data-note="13"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">2</text></g></g>
+    <g transform="translate(230 123.66)"><g class="key sharp" data-note="10"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">J</text></g></g>
+    <g transform="translate(193 133.03)"><g class="key sharp" data-note="8"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">H</text></g></g>
+    <g transform="translate(156 147.37)"><g class="key sharp" data-note="6"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">G</text></g></g>
+    <g transform="translate(82 188.87)"><g class="key sharp" data-note="3"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">D</text></g></g>
+    <g transform="translate(45 212.53)"><g class="key sharp" data-note="1"><use href="#accidental"/><text transform="translate(108 106) rotate(-20)">S</text></g></g>
+</svg>
+{{ end }}

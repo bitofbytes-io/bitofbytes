@@ -60,13 +60,14 @@ func (p Project) StartedMonth() string {
 	return formatOr(p.StartedOn(), "Jan 2006", p.FirstCommitDate)
 }
 
-// StartedKey is the label on the project's piano key, like "since Jul '26".
-func (p Project) StartedKey() string {
-	started := p.StartedOn()
-	if started.IsZero() {
-		return ""
+// HeroImage lets detail pages feature a different view from the list thumbnail.
+func (p Project) HeroImage() ProjectScreenshot {
+	for _, screenshot := range p.Screenshots {
+		if screenshot.Hero && screenshot.Path != "" {
+			return screenshot
+		}
 	}
-	return "since " + started.Format("Jan '06")
+	return p.Thumbnail()
 }
 
 // TimelineUpdates returns the latest update followed by at most two older ones.

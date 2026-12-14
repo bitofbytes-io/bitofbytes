@@ -31,12 +31,6 @@ type PortfolioTemplates struct {
 	NotFound      views.Page
 }
 
-// OctaveKey is one white key of the home page keyboard.
-type OctaveKey struct {
-	models.Project
-	Note string
-}
-
 type HomeData struct {
 	views.Meta
 	// Featured is the most recently updated project with a screenshot, other
@@ -45,11 +39,9 @@ type HomeData struct {
 	HasFeatured bool
 	// Updates are the most recently updated projects other than Featured,
 	// newest first; they may be newer than Featured.
-	Updates   []models.Project
-	Keys      []OctaveKey
-	BlackKeys []int
-	// KeyCount is the number of keys as a capitalized word ("Eight").
-	KeyCount string
+	Updates  []models.Project
+	Selected []models.Project
+	Total    int
 	// RecentCount is the number of updates, across all projects, within
 	// models.RecentWindow.
 	RecentCount int
@@ -124,17 +116,35 @@ const (
 	homeUpdateCount = 3
 	// siteSlug is this site's own project; Home never features a screenshot
 	// of itself.
-	siteSlug    = "bitofbytes"
-	octaveSize  = 8
+	siteSlug = "bitofbytes"
+
 	sortUpdated = "updated"
 	sortNewest  = "newest"
 )
 
-var (
-	whiteNotes = []string{"C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"}
-	blackKeys  = []int{1, 2, 4, 5, 6}
-	countWords = []string{"No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"}
-)
+// Keep the editorial order stable when projects receive updates. A smaller
+// catalogue can use recent projects in place of unavailable selections.
+func selectedProjects(byUpdate []models.Project) []models.Project {
+	order := []string{"noted", "carma", "dined", "dejaview"}
+	selected := make([]models.Project, 0, len(order))
+	for _, slug := range order {
+		for _, project := range byUpdate {
+			if project.Slug == slug {
+				selected = append(selected, project)
+				break
+			}
+		}
+	}
+	for _, project := range byUpdate {
+		if len(selected) == len(order) {
+			break
+		}
+		if !slices.Contains(order, project.Slug) {
+			selected = append(selected, project)
+		}
+	}
+	return selected
+}
 
 func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
 	byUpdate := models.SortByLastUpdate(p.Projects)
@@ -149,20 +159,6 @@ func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The keyboard holds one octave: the most recently updated projects,
-	// laid out in the order they were started.
-	onKeys := byUpdate[:min(len(byUpdate), octaveSize)]
-	keys := make([]OctaveKey, 0, len(onKeys))
-	for i, project := range models.SortByFirstCommit(onKeys) {
-		keys = append(keys, OctaveKey{Project: project, Note: whiteNotes[i]})
-	}
-	var black []int
-	for _, pos := range blackKeys {
-		if pos < len(keys) {
-			black = append(black, pos)
-		}
-	}
-
 	featured, hasFeatured, updates := latestUpdates(byUpdate)
 
 	p.Templates.Home.Execute(w, r, HomeData{
@@ -170,9 +166,8 @@ func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
 		Featured:    featured,
 		HasFeatured: hasFeatured,
 		Updates:     updates,
-		Keys:        keys,
-		BlackKeys:   black,
-		KeyCount:    countWords[len(keys)],
+		Selected:    selectedProjects(byUpdate),
+		Total:       len(p.Projects),
 		RecentCount: recent,
 		RecentLabel: pluralize(recent, "update", "updates"),
 		Activities:  p.Activities,

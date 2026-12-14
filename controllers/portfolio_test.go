@@ -49,14 +49,13 @@ func TestHomepageEscapesProjectContent(t *testing.T) {
 
 func fixedNow() time.Time { return time.Date(2026, time.September, 24, 12, 0, 0, 0, time.UTC) }
 
-func keyboardPortfolio(t *testing.T, projects []models.Project) Portfolio {
+func homePortfolio(t *testing.T, projects []models.Project) Portfolio {
 	t.Helper()
 	fsys := fstest.MapFS{
 		"home/index.tmpl": {Data: []byte(
-			`{{ range .Keys }}[{{ .Slug }} {{ .Note }}]{{ end }}` +
-				`|{{ range .BlackKeys }}{{ . }}{{ end }}` +
+			`{{ range .Selected }}[{{ .Slug }}]{{ end }}` +
 				`|{{ range .Updates }}{{ .Slug }} {{ end }}` +
-				`|{{ .KeyCount }} {{ .RecentCount }}`)},
+				`|{{ .Total }} {{ .RecentCount }}`)},
 	}
 	return Portfolio{
 		Projects:  projects,
@@ -65,15 +64,12 @@ func keyboardPortfolio(t *testing.T, projects []models.Project) Portfolio {
 	}
 }
 
-func TestHomeKeyboardOrdersByStart(t *testing.T) {
+func TestHomePutsSelectedProjectsInEditorialOrder(t *testing.T) {
 	t.Parallel()
 	rr := httptest.NewRecorder()
-	keyboardPortfolio(t, sampleProjects()).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+	homePortfolio(t, sampleProjects()).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
 
-	want := "[site C4][dined D4][noted E4][carma F4]" +
-		"|12" +
-		"|site dined carma " +
-		"|Four 2"
+	want := "[noted][carma][dined][site]|site dined carma |4 2"
 	if got := rr.Body.String(); got != want {
 		t.Fatalf("home data =\n%q\nwant\n%q", got, want)
 	}
@@ -91,10 +87,10 @@ func TestHomeCountsEveryRecentUpdate(t *testing.T) {
 		{Slug: "noted", LastUpdate: "September 6, 2026"},
 	}
 	rr := httptest.NewRecorder()
-	keyboardPortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+	homePortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	// August 1 is outside the 30 days before fixedNow.
-	if got := rr.Body.String(); !strings.HasSuffix(got, "|Two 3") {
+	if got := rr.Body.String(); !strings.HasSuffix(got, "|2 3") {
 		t.Fatalf("home data = %q, want 3 recent updates", got)
 	}
 }
@@ -140,7 +136,7 @@ func TestHomeFeaturesNewestScreenshotOtherThanThisSite(t *testing.T) {
 	}
 }
 
-func TestHomeKeyboardHoldsOneOctaveOfTheMostRecentlyUpdated(t *testing.T) {
+func TestHomeFillsMissingSelectionsWithRecentProjects(t *testing.T) {
 	t.Parallel()
 	var projects []models.Project
 	for i := range 10 {
@@ -151,12 +147,10 @@ func TestHomeKeyboardHoldsOneOctaveOfTheMostRecentlyUpdated(t *testing.T) {
 		})
 	}
 	rr := httptest.NewRecorder()
-	keyboardPortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+	homePortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
 
-	keys, _, _ := strings.Cut(rr.Body.String(), "|")
-	// a and b were updated least recently, so they drop off; the rest play in start order.
-	if want := "[j C4][i D4][h E4][g F4][f G4][e A4][d B4][c C5]"; keys != want {
-		t.Fatalf("keys = %q, want %q", keys, want)
+	if got, want := rr.Body.String(), "[j][i][h][g]|j i h |10 0"; got != want {
+		t.Fatalf("home data = %q, want %q", got, want)
 	}
 }
 

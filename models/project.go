@@ -8,6 +8,7 @@ import (
 type Project struct {
 	Slug    string
 	Name    string
+	Summary string // Optional short introduction on the home page.
 	Tagline string
 	RepoURL string
 	LiveURL string
@@ -33,6 +34,7 @@ type ProjectUpdate struct {
 }
 
 type ProjectScreenshot struct {
+	Hero  bool // Prefer this screenshot on the detail page.
 	Title string
 	Path  string
 	Alt   string
@@ -44,6 +46,7 @@ func Projects() []Project {
 		{
 			Slug:            "carma",
 			Name:            "Carma",
+			Summary:         "Service records and upcoming repairs for our cars.",
 			Tagline:         "A shared household garage for maintenance history and what needs attention next.",
 			RepoURL:         "https://github.com/bitofbytes-io/carma",
 			LiveURL:         "https://carma.bitofbytes.io",
@@ -91,6 +94,7 @@ func Projects() []Project {
 		{
 			Slug:            "noted",
 			Name:            "Noted",
+			Summary:         "A sheet music binder for the iPad on my piano.",
 			Tagline:         "A private digital binder for finding and reading sheet music without breaking the flow.",
 			RepoURL:         "https://github.com/bitofbytes-io/noted",
 			LiveURL:         "https://noted.bitofbytes.io",
@@ -131,6 +135,7 @@ func Projects() []Project {
 				},
 				{
 					Title: "Local iPad reader",
+					Hero:  true,
 					Path:  "/static/projects/noted/local-reader-ipad.webp",
 					Alt:   "Noted local iPad-sized reader showing a score page and page-reading controls.",
 					Note:  "Captured from a local Noted preview with a rights-safe sample score.",
@@ -140,6 +145,7 @@ func Projects() []Project {
 		{
 			Slug:            "dined",
 			Name:            "Dined",
+			Summary:         "A log of where we ate and who picked the place.",
 			Tagline:         "Proof that nobody actually agreed on dinner.",
 			RepoURL:         "https://github.com/bitofbytes-io/dined",
 			LiveURL:         "https://dined.bitofbytes.io",
@@ -281,6 +287,7 @@ func Projects() []Project {
 		{
 			Slug:            "dejaview",
 			Name:            "DejaView",
+			Summary:         "Our family movie nights, one pick at a time.",
 			Tagline:         "A family movie-night tracker for remembering picks, groups, and stats.",
 			RepoURL:         "https://github.com/bitofbytes-io/dejaview",
 			LiveURL:         "https://dejaview.bitofbytes.io",
@@ -341,30 +348,31 @@ func Projects() []Project {
 			Tech: []string{
 				"Go",
 				"HTML templates",
-				"Tailwind CSS",
+				"CSS",
+				"Web Audio",
 				"Docker",
 			},
 			Highlights: []string{
 				"Presents resume details, contact links, and selected personal projects in one focused site.",
 				"Gives each project room for screenshots, purpose, highlights, and links to the live app or code.",
-				"Lays the side projects out as one octave of piano keys, one per project, and each key plays its note on hover.",
+				"Plays two octaves of sampled piano, with sustained chords, a key guide and a short melody.",
 			},
 			Paragraphs: []string{
 				"BitOfBytes is the portfolio site for presenting who Daniel is, how to get in touch, and what personal projects are worth looking at. The project pages are meant to give each app enough context that a visitor can understand its purpose before opening the repo.",
-				"The current Nocturne design keeps that small surface area (identity, contact, resume and a catalogue of project pages) and gives it a quiet, late-night look built around Daniel's hobbies: programming, piano and videogames.",
+				"The Midnight Counterpoint home page pairs a playable piano with a moonlit lake. The project list has its own links, so you can play a chord without leaving the page.",
 			},
 			Screenshots: []ProjectScreenshot{
 				{
 					Title: "Home page",
 					Path:  "/static/projects/bitofbytes/home.webp",
-					Alt:   "The BitOfBytes home page in the Nocturne design, with the statement hero above the playable piano octave.",
-					Note:  "Captured from the live site.",
+					Alt:   "Daniel Waters beside the moonlit piano and selected projects on BitOfBytes.",
+					Note:  "Captured from a local build of BitOfBytes.",
 				},
 				{
 					Title: "Project index",
 					Path:  "/static/projects/bitofbytes/projects.webp",
-					Alt:   "The BitOfBytes projects index in the Nocturne design, sorted by most recent update.",
-					Note:  "Captured from the live site.",
+					Alt:   "BitOfBytes projects with screenshots, dates and technology filters, sorted by most recent update.",
+					Note:  "Captured from a local build of BitOfBytes.",
 				},
 			},
 		},

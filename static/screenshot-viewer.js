@@ -106,6 +106,9 @@
     var several = items.length > 1;
     prevBtn.hidden = nextBtn.hidden = count.hidden = !several;
     show(start);
+    // WebKit may leave a clicked image link unfocused. Give the native
+    // dialog the correct return target even when it was opened by pointer.
+    link.focus({ preventScroll: true });
     dialog.showModal();
     return true;
   }

@@ -1,18 +1,16 @@
 <!-- @dsCard group="Actions" height=96 -->
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>SortToggle</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SortToggle</title>
 <link rel="stylesheet" href="../../../../../static/styles.css">
-<style>html,body{margin:0;background:var(--bg)}</style>
 </head>
 <body class="nc-page">
-<div style="padding:32px">
-<div class="nc-sort" role="group" aria-label="Sort projects">
-<button type="button" aria-pressed="true">Recently updated</button>
-<button type="button" aria-pressed="false">Newest first</button>
-</div>
-</div>
-<script></script>
+<nav class="nc-wrap nc-sort" aria-label="Sort projects">
+    <a href="?sort=updated" aria-current="true">Recently updated</a>
+    <a href="?sort=newest">Newest first</a>
+</nav>
 </body>
 </html>

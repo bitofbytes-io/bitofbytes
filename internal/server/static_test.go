@@ -346,7 +346,7 @@ func TestPagesDeclareThemeColorPerScheme(t *testing.T) {
 	t.Parallel()
 	body := get(t, newTestHandler(), "/").Body.String()
 	for _, want := range []string{
-		`<meta name="theme-color" content="#0A1224" media="(prefers-color-scheme: dark)">`,
+		`<meta name="theme-color" content="#08152A" media="(prefers-color-scheme: dark)">`,
 		`<meta name="theme-color" content="#F6F8FC" media="(prefers-color-scheme: light)">`,
 	} {
 		if !strings.Contains(body, want) {
@@ -371,6 +371,21 @@ func TestDevelopmentAssetsAreNotVersioned(t *testing.T) {
 		rr := get(t, handler, path)
 		if got := rr.Header().Get("Cache-Control"); got != "no-cache" {
 			t.Errorf("%s Cache-Control = %q, want no-cache", path, got)
+		}
+	}
+}
+
+// The home link crawl cannot see assets referenced by CSS, JS or picture sources.
+func TestInstrumentAssets(t *testing.T) {
+	t.Parallel()
+	handler := newTestHandler()
+	for _, name := range []string{
+		"piano/A2.mp3", "piano/Ds3.mp3", "piano/A3.mp3", "piano/Ds4.mp3", "piano/A4.mp3", "piano/Ds5.mp3",
+		"piano/lake.webp", "piano/day.webp", "piano/credits.txt",
+		"fonts/dm-sans.woff2", "fonts/ibm-plex-mono.woff2", "fonts/instrument-serif.woff2", "fonts/instrument-italic.woff2",
+	} {
+		if get(t, handler, "/static/"+name).Body.Len() == 0 {
+			t.Errorf("empty asset %s", name)
 		}
 	}
 }

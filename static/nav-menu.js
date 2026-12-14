@@ -17,3 +17,8 @@ document.addEventListener("keydown", function (event) {
     });
   }
 });
+
+document.addEventListener("click", function (event) {
+  const menu = event.target.closest(".nav-menu[open] a");
+  if (menu) menu.closest("details").open = false;
+});

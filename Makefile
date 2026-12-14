@@ -59,6 +59,7 @@ js-check:
 		node --check "$$f"; \
 	done
 	node scripts/check-classic-script.js static/*.js
+	node --test scripts/nocturne.test.js
 
 # Mirrors the PR checks job (golangci-lint with govet and gofmt/goimports, race tests, build).
 # `make vuln` is a separate PR check step and is not part of this target.

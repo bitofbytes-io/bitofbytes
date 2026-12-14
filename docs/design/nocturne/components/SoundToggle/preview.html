@@ -1,15 +1,28 @@
 <!-- @dsCard group="Actions" height=96 -->
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>SoundToggle</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoundToggle</title>
 <link rel="stylesheet" href="../../../../../static/styles.css">
-<style>html,body{margin:0;background:var(--bg)}</style>
 </head>
 <body class="nc-page">
-<div style="padding:32px">
-<button type="button" class="nc-sound" data-nc-sound aria-pressed="true"><svg class="nc-sound__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg><svg class="nc-sound__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"></path><path d="M16 9l5 6M21 9l-5 6"></path></svg><span data-nc-sound-label>Sound on</span></button>
+<div class="nc-controls">
+<button type="button" data-nc-sound aria-pressed="true" aria-label="Piano sound" title="Mute piano">
+                    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 5 6 9H3v6h3l5 4Z"/>
+                        <path class="sound-on" d="M15 9a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/>
+                        <path class="sound-off" d="m15 9 6 6m0-6-6 6"/>
+                    </svg>
+                </button>
+<button type="button" data-nc-sound aria-pressed="false" aria-label="Piano sound" title="Unmute piano">
+                    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 5 6 9H3v6h3l5 4Z"/>
+                        <path class="sound-on" d="M15 9a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/>
+                        <path class="sound-off" d="m15 9 6 6m0-6-6 6"/>
+                    </svg>
+                </button>
 </div>
-<script></script>
 </body>
 </html>
