@@ -1,96 +1,78 @@
 package config
 
 import (
+	"log/slog"
+	"strings"
 	"testing"
 )
 
-func withTempEnv(env map[string]string, fn func(t *testing.T)) func(t *testing.T) {
-	return func(t *testing.T) {
-		t.Helper()
-		// Use valid defaults so the caller's environment cannot fail unrelated cases.
-		t.Setenv("METRICS_ADDR", "off")
-		t.Setenv("LOG_LEVEL", "info")
-		t.Setenv("LOG_FORMAT", "text")
-		for k, v := range env {
-			t.Setenv(k, v)
-		}
-		fn(t)
+func TestLoadEnvConfig(t *testing.T) {
+	t.Setenv("SERVER_ADDRESS", "127.0.0.1:8080")
+	t.Setenv("CSRF_SECURE", "false")
+	t.Setenv("METRICS_ADDR", "")
+	t.Setenv("LOG_LEVEL", "")
+	t.Setenv("LOG_FORMAT", "")
+
+	defaults := Config{
+		ServerAddr:  "127.0.0.1:8080",
+		MetricsAddr: ":9464",
+		Logging:     LoggingConfig{Level: slog.LevelInfo},
 	}
-}
-
-func TestLoadEnvConfigRequiresEnv(t *testing.T) {
-	t.Run("errors when server address missing", withTempEnv(map[string]string{
-		"SERVER_ADDRESS": "",
-		"CSRF_SECURE":    "true",
-	}, func(t *testing.T) {
-		if _, err := LoadEnvConfig(); err == nil {
-			t.Fatalf("expected error when SERVER_ADDRESS missing")
-		}
-	}))
-
-	t.Run("errors when csrf secure missing", withTempEnv(map[string]string{
-		"SERVER_ADDRESS": "127.0.0.1:8080",
-		"CSRF_SECURE":    "",
-	}, func(t *testing.T) {
-		if _, err := LoadEnvConfig(); err == nil {
-			t.Fatalf("expected error when CSRF_SECURE missing")
-		}
-	}))
-
-	t.Run("loads config from env", withTempEnv(map[string]string{
-		"SERVER_ADDRESS": "127.0.0.1:8080",
-		"CSRF_SECURE":    "false",
-	}, func(t *testing.T) {
-		cfg, err := LoadEnvConfig()
-		if err != nil {
-			t.Fatalf("expected no error, got %v", err)
-		}
-		if cfg.Server.Address != "127.0.0.1:8080" {
-			t.Fatalf("expected server address from env, got %q", cfg.Server.Address)
-		}
-		if cfg.HTTPS.Secure {
-			t.Fatalf("expected HTTPS secure false from env")
-		}
-	}))
-
-	t.Run("loads secure HTTPS from env", withTempEnv(map[string]string{
-		"SERVER_ADDRESS": "127.0.0.1:8080",
-		"CSRF_SECURE":    "true",
-	}, func(t *testing.T) {
-		cfg, err := LoadEnvConfig()
-		if err != nil {
-			t.Fatalf("expected no error, got %v", err)
-		}
-		if !cfg.HTTPS.Secure {
-			t.Fatalf("expected HTTPS secure true from env")
-		}
-	}))
-}
-
-func TestLoadEnvConfigMetricsAddress(t *testing.T) {
-	tests := []struct {
-		name string
-		env  string
-		want string
-	}{
-		{name: "defaults when unset", env: "", want: ":9464"},
-		{name: "uses the configured address", env: "127.0.0.1:9100", want: "127.0.0.1:9100"},
-		{name: "off disables the listener", env: "off", want: ""},
-		{name: "off is case insensitive", env: " OFF ", want: ""},
+	if got, err := LoadEnvConfig(); err != nil || got != defaults {
+		t.Fatalf("LoadEnvConfig() = %+v, %v, want %+v", got, err, defaults)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, withTempEnv(map[string]string{
-			"SERVER_ADDRESS": "127.0.0.1:8080",
-			"CSRF_SECURE":    "false",
-			"METRICS_ADDR":   tt.env,
-		}, func(t *testing.T) {
-			cfg, err := LoadEnvConfig()
-			if err != nil {
-				t.Fatalf("expected no error, got %v", err)
+
+	t.Run("overrides", func(t *testing.T) {
+		t.Setenv("CSRF_SECURE", "true")
+		t.Setenv("METRICS_ADDR", " OfF ")
+		t.Setenv("LOG_LEVEL", " Warning ")
+		t.Setenv("LOG_FORMAT", " JSON ")
+		want := Config{
+			ServerAddr: "127.0.0.1:8080",
+			EnableHSTS: true,
+			Logging:    LoggingConfig{Level: slog.LevelWarn, JSON: true},
+		}
+		if got, err := LoadEnvConfig(); err != nil || got != want {
+			t.Fatalf("LoadEnvConfig() = %+v, %v, want %+v", got, err, want)
+		}
+	})
+
+	for _, tc := range []struct{ key, value string }{
+		{"SERVER_ADDRESS", ""},
+		{"CSRF_SECURE", ""},
+		{"CSRF_SECURE", "sometimes"},
+		{"METRICS_ADDR", "localhost"},
+		{"METRICS_ADDR", "::1:9464"},
+		{"METRICS_ADDR", "[::1:9464"},
+		{"METRICS_ADDR", "localhost:"},
+		{"METRICS_ADDR", ":http"},
+		{"METRICS_ADDR", ":-1"},
+		{"METRICS_ADDR", ":+1"},
+		{"METRICS_ADDR", ":65536"},
+		{"LOG_LEVEL", "trace"},
+		{"LOG_FORMAT", "xml"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := LoadEnvConfig(); err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("expected error naming %s, got %v", tc.key, err)
 			}
-			if cfg.Metrics.Address != tt.want {
-				t.Fatalf("metrics address = %q, want %q", cfg.Metrics.Address, tt.want)
+		})
+	}
+
+	for input, want := range map[string]string{
+		" ":                ":9464",
+		":0":               ":0",
+		":65535":           ":65535",
+		" 127.0.0.1:9464 ": "127.0.0.1:9464",
+		"[::1]:9464":       "[::1]:9464",
+		"bad host:9464":    "bad host:9464",
+	} {
+		t.Run("METRICS_ADDR="+input, func(t *testing.T) {
+			t.Setenv("METRICS_ADDR", input)
+			if cfg, err := LoadEnvConfig(); err != nil || cfg.MetricsAddr != want {
+				t.Errorf("metrics address = %q, %v, want %q", cfg.MetricsAddr, err, want)
 			}
-		}))
+		})
 	}
 }

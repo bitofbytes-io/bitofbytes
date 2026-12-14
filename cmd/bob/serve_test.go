@@ -1,44 +1,48 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/DryWaters/bitofbytes/internal/metrics"
 )
 
-func TestServeShutsDownWhenContextIsDone(t *testing.T) {
+func TestServeExposesMetricsUntilContextIsDone(t *testing.T) {
 	t.Parallel()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr := ln.Addr().String()
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	server := &http.Server{Handler: http.NotFoundHandler(), ReadHeaderTimeout: time.Second}
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, server, ln, slog.New(slog.NewTextHandler(io.Discard, nil))) }()
+	go func() { done <- serve(ctx, ln, metrics.New().Handler(), slog.New(slog.DiscardHandler)) }()
 
-	// Wait until the server answers, then ask it to stop.
-	for start := time.Now(); ; {
-		if resp, err := http.Get("http://" + addr + "/"); err == nil {
-			if err := resp.Body.Close(); err != nil {
-				t.Fatal(err)
-			}
-			break
-		}
-		if time.Since(start) > 5*time.Second {
-			t.Fatal("server never started")
-		}
-		time.Sleep(10 * time.Millisecond)
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + ln.Addr().String() + "/metrics")
+	if err != nil {
+		t.Fatal(err)
 	}
-	cancel()
+	body, readErr := io.ReadAll(resp.Body)
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("go_goroutines")) {
+		t.Fatalf("GET /metrics = %d, body missing go_goroutines", resp.StatusCode)
+	}
 
+	cancel()
 	select {
 	case err := <-done:
 		if err != nil {
@@ -59,8 +63,26 @@ func TestServeReturnsListenerError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = serve(context.Background(), &http.Server{ReadHeaderTimeout: time.Second}, ln, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err == nil {
+	if err := serve(t.Context(), ln, http.NotFoundHandler(), slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("serve returned nil for a listener that cannot accept")
+	}
+}
+
+func TestMetricsBindFailureIsLogged(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var logs bytes.Buffer
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	serveMetrics(ctx, ln.Addr().String(), metrics.New(), slog.New(slog.NewTextHandler(&logs, nil)))
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() != nil || !strings.Contains(logs.String(), "metrics listener failed") {
+		t.Fatalf("expected immediate logged bind failure, got %q", logs.String())
 	}
 }

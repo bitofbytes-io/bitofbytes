@@ -1,13 +1,8 @@
-// Package metrics exports Prometheus metrics on an internal listener that is
-// separate from the public one, so the public reverse proxy routes can never
-// reach /metrics.
+// Package metrics collects Prometheus metrics and provides the handler for
+// the internal listener.
 package metrics
 
 import (
-	"context"
-	"errors"
-	"log/slog"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,15 +13,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// DefaultAddr is the metrics listen address when METRICS_ADDR is unset.
-const DefaultAddr = ":9464"
-
 // UnmatchedRoute is the route label for requests that matched no route, so
 // unknown paths never become label values.
 const UnmatchedRoute = "unmatched"
-
-// shutdownTimeout bounds how long an in-flight scrape gets on shutdown.
-const shutdownTimeout = 5 * time.Second
 
 // skipPaths are probe and scrape endpoints left out of the RED metrics.
 var skipPaths = map[string]bool{
@@ -153,54 +142,6 @@ func ServeMuxRoute(mux *http.ServeMux) func(*http.Request) string {
 		}
 		return pattern
 	}
-}
-
-// Serve runs the metrics listener on addr until ctx is done, then shuts it
-// down gracefully. A listener that cannot bind is logged and Serve returns at
-// once, leaving the app running without metrics. An empty addr disables it.
-func (m *Metrics) Serve(ctx context.Context, addr string, logger *slog.Logger) {
-	addr = strings.TrimSpace(addr)
-	if addr == "" || strings.EqualFold(addr, "off") {
-		logger.Info("Metrics listener disabled")
-		return
-	}
-
-	logger.Info("Starting the metrics listener", "address", addr)
-	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "tcp", addr)
-	if err == nil {
-		err = m.serve(ctx, ln, logger)
-	}
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		logger.Error("metrics listener failed", "address", addr, "error", err)
-	}
-}
-
-func (m *Metrics) serve(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
-	server := &http.Server{
-		Handler:           m.Handler(),
-		ReadTimeout:       5 * time.Second,
-		ReadHeaderTimeout: 2 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		MaxHeaderBytes:    1 << 20,
-	}
-
-	errs := make(chan error, 1)
-	go func() { errs <- server.Serve(ln) }()
-
-	select {
-	case err := <-errs:
-		return err
-	case <-ctx.Done():
-	}
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		logger.Error("shut down metrics listener", "error", err)
-	}
-	return nil
 }
 
 type statusRecorder struct {
