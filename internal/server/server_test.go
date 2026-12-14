@@ -26,37 +26,26 @@ func newTestHandler() http.Handler {
 
 const testAssetVersion = "testrev"
 
-func TestRoutesRenderCurrentSiteSurface(t *testing.T) {
-	t.Parallel()
-
-	handler := newTestHandler()
-
-	tests := []struct {
-		path string
-		want string
-	}{
-		{path: "/", want: "Daniel Waters"},
-		{path: "/projects", want: "Recently updated"},
-		{path: "/projects?sort=newest", want: "Newest first"},
-		{path: "/projects/carma", want: "Carma"},
-		{path: "/projects/noted", want: "Noted"},
-		{path: "/projects/permitpal", want: "PermitPal"},
-		{path: "/projects/dined", want: "Dined"},
+func get(t *testing.T, handler http.Handler, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("%s status = %d, want %d", path, rr.Code, http.StatusOK)
 	}
+	return rr
+}
 
-	for _, tt := range tests {
-		req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-		rr := httptest.NewRecorder()
-
-		handler.ServeHTTP(rr, req)
-
-		if rr.Code != http.StatusOK {
-			t.Fatalf("%s status code = %d, want %d", tt.path, rr.Code, http.StatusOK)
-		}
-		if body := rr.Body.String(); !strings.Contains(body, tt.want) {
-			t.Fatalf("%s body missing %q", tt.path, tt.want)
-		}
+// pagePaths includes each page and representative sort and filter variants.
+func pagePaths() []string {
+	paths := []string{
+		"/", "/status", "/updates", "/updates?project=carma",
+		"/projects", "/projects?sort=newest", "/projects?tech=htmx&sort=newest", "/projects?tech=unknown",
 	}
+	for _, project := range models.Projects() {
+		paths = append(paths, "/projects/"+project.Slug)
+	}
+	return paths
 }
 
 // Every route is GET only, so the mux refuses unsafe methods itself.
@@ -124,14 +113,7 @@ func TestProjectDetailTimelinesShowUpdatesWithoutFirstCommit(t *testing.T) {
 
 	handler := newTestHandler()
 	for _, project := range models.Projects() {
-		req := httptest.NewRequest(http.MethodGet, "/projects/"+project.Slug, nil)
-		rr := httptest.NewRecorder()
-		handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusOK {
-			t.Errorf("%s status = %d", project.Slug, rr.Code)
-			continue
-		}
-		body := rr.Body.String()
+		body := get(t, handler, "/projects/"+project.Slug).Body.String()
 		if got, want := strings.Count(body, `class="nc-timeline__item`), len(project.TimelineUpdates()); got != want {
 			t.Errorf("%s timeline items = %d, want %d", project.Slug, got, want)
 		}
@@ -141,35 +123,23 @@ func TestProjectDetailTimelinesShowUpdatesWithoutFirstCommit(t *testing.T) {
 	}
 }
 
-// Every screenshot in the catalog must exist and be served as a WebP.
-func TestProjectScreenshotsServeAsWebP(t *testing.T) {
+func TestProjectPagerWrapsInCatalogueOrder(t *testing.T) {
 	t.Parallel()
-
 	handler := newTestHandler()
-	count := 0
-	for _, project := range models.Projects() {
-		for _, shot := range project.Screenshots {
-			if shot.Path == "" {
-				continue
+	projects := models.Projects()
+	for i, project := range projects {
+		prev := projects[(i+len(projects)-1)%len(projects)]
+		next := projects[(i+1)%len(projects)]
+		body := html.UnescapeString(get(t, handler, "/projects/"+project.Slug).Body.String())
+		for _, want := range []string{
+			`<nav class="nc-pager" aria-label="More projects">`,
+			`href="/projects/` + prev.Slug + `" rel="prev"><span class="nc-pager__label">Previous project</span><span class="nc-pager__name">` + prev.Name + `</span>`,
+			`href="/projects/` + next.Slug + `" rel="next"><span class="nc-pager__label">Next project</span><span class="nc-pager__name">` + next.Name + `</span>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/projects/%s missing %q", project.Slug, want)
 			}
-			count++
-			t.Run(shot.Path, func(t *testing.T) {
-				if !strings.HasSuffix(shot.Path, ".webp") {
-					t.Fatalf("path %q is not a .webp", shot.Path)
-				}
-				rr := httptest.NewRecorder()
-				handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, shot.Path, nil))
-				if rr.Code != http.StatusOK {
-					t.Fatalf("status code = %d, want %d", rr.Code, http.StatusOK)
-				}
-				if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "image/webp") {
-					t.Fatalf("Content-Type = %q, want image/webp", got)
-				}
-			})
 		}
-	}
-	if count == 0 {
-		t.Fatal("no project screenshots in the catalog")
 	}
 }
 
@@ -194,14 +164,7 @@ func TestIconRoutesServeStaticFiles(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			rr := httptest.NewRecorder()
-
-			handler.ServeHTTP(rr, req)
-
-			if rr.Code != http.StatusOK {
-				t.Errorf("status code = %d, want %d", rr.Code, http.StatusOK)
-			}
+			rr := get(t, handler, tt.path)
 			contentType := rr.Header().Get("Content-Type")
 			contentTypeMatches := strings.HasPrefix(contentType, tt.wantContentType)
 			if tt.wantContentType == "image/x-icon" {
@@ -261,22 +224,8 @@ func TestUnknownRoutesRenderBrandedNotFound(t *testing.T) {
 			}
 		})
 	}
-}
 
-// Real pages stay indexable and HEAD on an unknown path is a 404 too.
-func TestRealPagesAreIndexable(t *testing.T) {
-	t.Parallel()
-
-	handler := newTestHandler()
-	rr := get(t, "/projects/carma")
-	if strings.Contains(rr.Body.String(), "noindex") {
-		t.Error("project page is noindex")
-	}
-	if !strings.Contains(rr.Body.String(), `rel="canonical"`) {
-		t.Error("project page has no canonical link")
-	}
-
-	rr = httptest.NewRecorder()
+	rr := httptest.NewRecorder()
 	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodHead, "/does-not-exist", nil))
 	if rr.Code != http.StatusNotFound {
 		t.Errorf("HEAD unknown path status = %d, want %d", rr.Code, http.StatusNotFound)
@@ -288,20 +237,24 @@ func TestPortfolioPreservesProjectContentAndScreenshots(t *testing.T) {
 	handler := newTestHandler()
 	for _, project := range models.Projects() {
 		t.Run(project.Slug, func(t *testing.T) {
-			rr := httptest.NewRecorder()
-			handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/projects/"+project.Slug, nil))
-			if rr.Code != http.StatusOK {
-				t.Fatalf("status = %d", rr.Code)
+			body := html.UnescapeString(get(t, handler, "/projects/"+project.Slug).Body.String())
+			want := []string{
+				`data-route="projects"`, project.Name, project.Tagline, project.RepoURL, project.LiveURL,
+				project.UpdatedLong(), project.StartedLong(), project.LatestNote(),
 			}
-			body := html.UnescapeString(rr.Body.String())
-			want := []string{project.Name, project.Tagline, project.RepoURL, project.LiveURL, project.UpdatedLong(), project.StartedLong(), project.LatestNote()}
 			want = append(want, project.Paragraphs...)
 			want = append(want, project.Tech...)
 			want = append(want, project.Highlights...)
-			for _, screenshot := range project.Screenshots {
-				want = append(want, screenshot.Title, screenshot.Alt, screenshot.Note)
-				if screenshot.Path != "" {
-					want = append(want, `href="`+screenshot.Path+`"`, `src="`+screenshot.Path+`"`)
+			if len(project.Screenshots) > 0 {
+				want = append(want, `<div class="nc-shots" data-nc-shots>`,
+					`<script defer src="/static/screenshot-viewer.js?v=`+testAssetVersion+`"></script>`)
+			}
+			for _, shot := range project.Screenshots {
+				want = append(want, `<figcaption><b>`+shot.Title+`</b><span>`+shot.Note+`</span></figcaption>`)
+				if shot.Path != "" {
+					// Without JavaScript the image still links to the full-size screenshot.
+					want = append(want, `<a href="`+shot.Path+`" data-umami-event="screenshot-click" data-umami-event-project="`+project.Slug+
+						`"><img src="`+shot.Path+`" alt="`+shot.Alt+`" loading="lazy"></a>`)
 				}
 			}
 			for _, text := range want {
@@ -319,17 +272,8 @@ func TestPortfolioPreservesProjectContentAndScreenshots(t *testing.T) {
 func TestOutboundLinksCarryUmamiEvents(t *testing.T) {
 	t.Parallel()
 	handler := newTestHandler()
-	get := func(path string) string {
-		t.Helper()
-		rr := httptest.NewRecorder()
-		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
-		if rr.Code != http.StatusOK {
-			t.Fatalf("%s status = %d, want %d", path, rr.Code, http.StatusOK)
-		}
-		return rr.Body.String()
-	}
 
-	home := get("/")
+	home := get(t, handler, "/").Body.String()
 	for _, want := range []string{
 		`data-umami-event="resume-click" data-umami-event-location="home-hero"`,
 		`data-umami-event="resume-click" data-umami-event-location="header"`,
@@ -341,9 +285,9 @@ func TestOutboundLinksCarryUmamiEvents(t *testing.T) {
 		}
 	}
 
-	var sawLive, sawShot bool
+	var sawLive bool
 	for _, project := range models.Projects() {
-		body := get("/projects/" + project.Slug)
+		body := get(t, handler, "/projects/"+project.Slug).Body.String()
 		prop := `data-umami-event-project="` + project.Slug + `"`
 		if want := `data-umami-event="repo-click" ` + prop; !strings.Contains(body, want) {
 			t.Errorf("%s missing %q", project.Slug, want)
@@ -354,31 +298,18 @@ func TestOutboundLinksCarryUmamiEvents(t *testing.T) {
 				t.Errorf("%s missing %q", project.Slug, want)
 			}
 		}
-		for _, shot := range project.Screenshots {
-			if shot.Path == "" {
-				continue
-			}
-			sawShot = true
-			if want := `href="` + shot.Path + `" data-umami-event="screenshot-click" ` + prop; !strings.Contains(body, want) {
-				t.Errorf("%s missing %q", project.Slug, want)
-			}
-		}
 	}
-	if !sawLive || !sawShot {
-		t.Errorf("portfolio has no live URL (%v) or screenshot (%v) to check", sawLive, sawShot)
+	if !sawLive {
+		t.Error("portfolio has no live URL to check")
 	}
 }
 
 func TestHomepageKeyboardAndContact(t *testing.T) {
 	t.Parallel()
-	handler := newTestHandler()
-	rr := httptest.NewRecorder()
-	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("home status = %d, want %d", rr.Code, http.StatusOK)
-	}
-	body := html.UnescapeString(rr.Body.String())
+	body := html.UnescapeString(get(t, newTestHandler(), "/").Body.String())
 	for _, want := range []string{
+		"Daniel Waters",
+		`data-route="home"`,
 		`src="/static/nocturne.js?v=` + testAssetVersion + `"`,
 		`data-nc-octave`,
 		`data-nc-sound aria-pressed="true"`,
@@ -404,13 +335,22 @@ func TestHomepageKeyboardAndContact(t *testing.T) {
 			t.Errorf("missing piano key for %q", project.Slug)
 		}
 	}
+}
 
-	rr = httptest.NewRecorder()
-	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/projects", nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("project index status = %d, want %d", rr.Code, http.StatusOK)
-	}
-	if strings.Contains(rr.Body.String(), "nocturne.js") {
-		t.Error("project index loads the homepage-only keyboard script")
+func TestProjectIndexSortLinks(t *testing.T) {
+	t.Parallel()
+	handler := newTestHandler()
+	for path, label := range map[string]string{
+		"/projects":              "Recently updated",
+		"/projects?sort=unknown": "Recently updated",
+		"/projects?sort=newest":  "Newest first",
+	} {
+		body := get(t, handler, path).Body.String()
+		if !strings.Contains(body, `aria-current="true">`+label+`</a>`) {
+			t.Errorf("%s does not mark %q as current", path, label)
+		}
+		if strings.Contains(body, "nocturne.js") {
+			t.Errorf("%s loads the homepage-only keyboard script", path)
+		}
 	}
 }

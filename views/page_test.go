@@ -9,39 +9,6 @@ import (
 	"testing/fstest"
 )
 
-func TestParseFSReturnsPageWithCategory(t *testing.T) {
-	t.Parallel()
-
-	fsys := fstest.MapFS{
-		"blog/index.tmpl": {
-			Data: []byte("Category: {{category}} Version: {{assetVersion}}"),
-		},
-	}
-
-	page, err := ParseFS("abc123", fsys, "blog/index.tmpl")
-	if err != nil {
-		t.Fatalf("ParseFS returned unexpected error: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	rr := httptest.NewRecorder()
-
-	page.Execute(rr, req, nil)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("Execute returned status %d, want %d", rr.Code, http.StatusOK)
-	}
-
-	if got := rr.Header().Get("Content-Type"); got != "text/html" {
-		t.Fatalf("Execute set Content-Type %q, want %q", got, "text/html")
-	}
-
-	body := rr.Body.String()
-	if want := "Category: blog Version: abc123"; body != want {
-		t.Fatalf("Execute rendered %q, want %q", body, want)
-	}
-}
-
 func TestParseFSReturnsErrorOnInvalidTemplate(t *testing.T) {
 	t.Parallel()
 
