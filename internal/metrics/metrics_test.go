@@ -121,42 +121,23 @@ func TestServeMuxRouteStripsMethod(t *testing.T) {
 	}
 }
 
-func freeAddr(t *testing.T) string {
-	t.Helper()
+func TestServeExposesMetricsUntilContextIsDone(t *testing.T) {
+	t.Parallel()
+	m := New()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr := ln.Addr().String()
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return addr
-}
-
-func TestServeExposesMetricsUntilContextIsDone(t *testing.T) {
-	t.Parallel()
-	m := New()
-	addr := freeAddr(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		m.Serve(ctx, addr, discardLogger())
-	}()
+	done := make(chan error, 1)
+	go func() { done <- m.serve(ctx, ln, discardLogger()) }()
 
-	var resp *http.Response
-	for start := time.Now(); ; {
-		var err error
-		if resp, err = http.Get("http://" + addr + "/metrics"); err == nil {
-			break
-		}
-		if time.Since(start) > 5*time.Second {
-			t.Fatal("metrics listener never started")
-		}
-		time.Sleep(10 * time.Millisecond)
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + ln.Addr().String() + "/metrics")
+	if err != nil {
+		t.Fatal(err)
 	}
 	body, readErr := io.ReadAll(resp.Body)
 	if err := resp.Body.Close(); err != nil {
@@ -171,7 +152,10 @@ func TestServeExposesMetricsUntilContextIsDone(t *testing.T) {
 
 	cancel()
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
 	case <-time.After(shutdownTimeout + time.Second):
 		t.Fatal("Serve did not return after the context was done")
 	}
