@@ -86,3 +86,22 @@ func TestMetricsBindFailureIsLogged(t *testing.T) {
 		t.Fatalf("expected immediate logged bind failure, got %q", logs.String())
 	}
 }
+
+func TestMetricsDisabledReturnsPromptly(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		serveMetrics(t.Context(), "", metrics.New(), slog.New(slog.NewTextHandler(&logs, nil)))
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("serveMetrics did not return for an empty address")
+	}
+	if !strings.Contains(logs.String(), "Metrics listener disabled") {
+		t.Fatalf("expected the disabled metrics listener to be logged, got %q", logs.String())
+	}
+}
