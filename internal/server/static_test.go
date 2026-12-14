@@ -192,8 +192,9 @@ func parseCSS(css string) []cssRule {
 			body := s[open+1 : min(end, len(s))]
 			s = s[min(end+1, len(s)):]
 			switch {
-			case strings.HasPrefix(prelude, "@media "):
-				walk(body, append(slices.Clip(media), strings.TrimPrefix(prelude, "@media ")), layer)
+			case strings.HasPrefix(prelude, "@media "), strings.HasPrefix(prelude, "@media("):
+				condition := normaliseMedia(strings.TrimPrefix(prelude, "@media"))
+				walk(body, append(slices.Clip(media), condition), layer)
 			case strings.HasPrefix(prelude, "@layer"):
 				name := strings.TrimSpace(strings.TrimPrefix(prelude, "@layer"))
 				if _, ok := layers[name]; !ok {
@@ -218,6 +219,12 @@ func parseCSS(css string) []cssRule {
 	}
 	walk(cssComment.ReplaceAllString(css, ""), nil, unlayered)
 	return rules
+}
+
+// The simple media features used by styles.css allow optional whitespace
+// inside the parentheses and around the colon.
+func normaliseMedia(condition string) string {
+	return strings.Join(strings.Fields(condition), "")
 }
 
 type element struct {
@@ -262,18 +269,26 @@ func resolveVars(v string, props map[string]string) string {
 	return v
 }
 
+func inherits(v string) bool {
+	return strings.EqualFold(v, "inherit") || strings.EqualFold(v, "unset")
+}
+
 // computedStyle returns the computed colour and custom properties of the last
 // element of path (the root first) when only the given @media conditions hold.
 // Declarations cascade by layer, specificity, then source order; colour and
 // custom properties inherit, and var() resolves on the element that declares it.
 func computedStyle(rules []cssRule, media []string, path ...element) map[string]string {
+	active := map[string]bool{}
+	for _, condition := range media {
+		active[normaliseMedia(condition)] = true
+	}
 	style := map[string]string{}
 	for _, e := range path {
 		type match struct{ layer, spec int }
 		won := map[string]match{}
 		declared := map[string]string{}
 		for _, r := range rules {
-			if slices.ContainsFunc(r.media, func(c string) bool { return !slices.Contains(media, c) }) {
+			if slices.ContainsFunc(r.media, func(c string) bool { return !active[c] }) {
 				continue
 			}
 			spec := -1
@@ -297,15 +312,120 @@ func computedStyle(rules []cssRule, media []string, path ...element) map[string]
 				}
 			}
 		}
+		// Both colour and custom properties inherit. Keep the parent's computed
+		// values for explicit inheritance, including when resolving var().
 		props := maps.Clone(style)
-		maps.Copy(props, declared)
-		for name, v := range props {
-			if _, ok := declared[name]; ok {
-				style[name] = resolveVars(v, props)
+		for name, v := range declared {
+			if !inherits(v) {
+				props[name] = v
+			}
+		}
+		for name, v := range declared {
+			if value := resolveVars(v, props); !inherits(value) {
+				style[name] = value
 			}
 		}
 	}
 	return style
+}
+
+func TestComputedStyle(t *testing.T) {
+	t.Parallel()
+	root := element{tag: "html"}
+	title := element{tag: "p", classes: []string{"title"}}
+	for _, tt := range []struct {
+		name  string
+		css   string
+		media []string
+		want  string
+	}{
+		{
+			name: "later layer beats specificity",
+			css:  `@layer base { .title { color: red } } @layer theme { p { color: blue } }`,
+			want: "blue",
+		},
+		{
+			name: "unlayered beats later layer",
+			css:  `p { color: red } @layer theme { .title { color: blue } }`,
+			want: "red",
+		},
+		{
+			name: "specificity beats source order",
+			css:  `.title { color: red } p { color: blue }`,
+			want: "red",
+		},
+		{
+			name: "source order breaks ties",
+			css:  `p { color: red } p { color: blue }`,
+			want: "blue",
+		},
+		{
+			name: "inherit keeps the parent computed colour",
+			css:  `:root { --ink: red; color: var(--ink) } p { --ink: blue; color: inherit }`,
+			want: "red",
+		},
+		{
+			name: "unset overrides a lower priority colour",
+			css:  `:root { color: blue } p { color: red } .title { color: unset }`,
+			want: "blue",
+		},
+		{
+			name: "inherit from a variable fallback",
+			css:  `:root { color: red } p { color: var(--missing, inherit) }`,
+			want: "red",
+		},
+		{
+			name: "custom property resolves before inheritance",
+			css:  `:root { --ink: red; --title: var(--ink) } p { --ink: blue; color: var(--title) }`,
+			want: "red",
+		},
+		{
+			name: "explicitly inherited custom property",
+			css:  `:root { --ink: blue } p { --ink: inherit; color: var(--ink, red) }`,
+			want: "blue",
+		},
+		{
+			name:  "compact media query",
+			css:   `p { color: red } @media(prefers-color-scheme:light) { p { color: blue } }`,
+			media: []string{"(prefers-color-scheme: light)"},
+			want:  "blue",
+		},
+		{
+			name:  "media whitespace on both sides",
+			css:   `p { color: red } @media ( prefers-color-scheme : light ) { p { color: blue } }`,
+			media: []string{"(prefers-color-scheme:\n  light)"},
+			want:  "blue",
+		},
+		{
+			name:  "all enclosing media conditions must match",
+			css:   `p { color: red } @media (prefers-color-scheme: light) { @media (max-width: 640px) { p { color: blue } } }`,
+			media: []string{"(prefers-color-scheme: light)"},
+			want:  "red",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := computedStyle(parseCSS(tt.css), tt.media, root, title)["color"]; got != tt.want {
+				t.Errorf("color = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveVars(t *testing.T) {
+	t.Parallel()
+	props := map[string]string{"--ink": "red", "--title": "var(--ink)"}
+	for _, tt := range []struct{ value, want string }{
+		{"var(--missing, blue)", "blue"},
+		{"var(--ink, blue)", "red"},
+		{"var(--title)", "red"},
+		{"var(--missing, var(--ink))", "red"},
+	} {
+		t.Run(tt.value, func(t *testing.T) {
+			if got := resolveVars(tt.value, props); got != tt.want {
+				t.Errorf("resolveVars(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
 }
 
 // The screenshot viewer is a dark scrim in both schemes, so in the light scheme
