@@ -426,11 +426,6 @@ body { margin: 0; min-width: 320px; }
     .nc-key__since { font-size: 11px; }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .nc-key { transition: none; }
-    .nc-key.is-pressed { transform: none; }
-  }
-
   /* ---------- phone ---------- */
   @media (max-width: 640px) {
     .nc-wrap { padding-inline: var(--gutter-phone); }
@@ -522,5 +517,10 @@ body { margin: 0; min-width: 320px; }
     .nc-key.is-pressed { transform: scaleX(0.99); }
     .nc-key__since { font-size: 11px; }
     .nc-black { --slot: auto; left: auto; right: 0; top: calc(var(--pos) * (var(--key-row-height) + 3px) - 1.5px - 18px); width: 130px; height: 36px; border: 1px solid var(--key-black-edge); border-right: 0; border-radius: 8px 0 0 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nc-key { transition: none; }
+    .nc-key.is-pressed { transform: none; }
   }
 }
