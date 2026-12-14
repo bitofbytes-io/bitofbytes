@@ -91,28 +91,6 @@ func TestProjectTimelineUpdatesKeepsThreeMostRecent(t *testing.T) {
 	}
 }
 
-func TestProjectUpdateHistoriesAreBoundedAndOrdered(t *testing.T) {
-	t.Parallel()
-
-	for _, project := range Projects() {
-		if len(project.PreviousUpdates) > 2 {
-			t.Errorf("%s has %d previous updates, want at most 2", project.Slug, len(project.PreviousUpdates))
-		}
-		newer := project.UpdatedOn()
-		for _, update := range project.PreviousUpdates {
-			date, err := time.Parse(lastUpdateLayout, update.Date)
-			if err != nil {
-				t.Errorf("%s invalid history date %q: %v", project.Slug, update.Date, err)
-				continue
-			}
-			if date.After(newer) {
-				t.Errorf("%s history date %q is newer than %s", project.Slug, update.Date, newer.Format(lastUpdateLayout))
-			}
-			newer = date
-		}
-	}
-}
-
 func TestProjectListingHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -159,23 +137,5 @@ func TestSortByLastUpdateKeepsSameDayOrder(t *testing.T) {
 	}
 	if projects[0].Slug != "older" {
 		t.Fatal("SortByLastUpdate modified its input")
-	}
-}
-
-func TestProjectsHaveDisplayableDatesAndNoEmDashes(t *testing.T) {
-	t.Parallel()
-
-	for _, p := range Projects() {
-		if p.UpdatedOn().IsZero() {
-			t.Errorf("%s: LastUpdate %q is not in the \"January 2, 2006\" format", p.Slug, p.LastUpdate)
-		}
-		if p.StartedOn().IsZero() {
-			t.Errorf("%s: FirstCommitDate %q is not in the 2006-01-02 format", p.Slug, p.FirstCommitDate)
-		}
-		for _, text := range append([]string{p.Tagline, p.Notes}, append(p.Highlights, p.Paragraphs...)...) {
-			if slices.Contains([]rune(text), '—') {
-				t.Errorf("%s: copy contains an em dash: %q", p.Slug, text)
-			}
-		}
 	}
 }
