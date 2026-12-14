@@ -60,7 +60,9 @@ type HomeData struct {
 	Keys      []OctaveKey
 	BlackKeys []BlackKey
 	// KeyCount is the number of keys as a capitalized word ("Eight").
-	KeyCount    string
+	KeyCount string
+	// RecentCount is the number of updates, across all projects, within
+	// models.RecentWindow.
 	RecentCount int
 	// RecentLabel is RecentCount with its noun ("1 update", "6 updates").
 	RecentLabel string
@@ -142,10 +144,13 @@ var (
 func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
 	byUpdate := p.views(models.SortByLastUpdate(p.Projects))
 
+	now := p.now()
 	recent := 0
-	for _, project := range byUpdate {
-		if project.Recent {
-			recent++
+	for _, project := range p.Projects {
+		for _, update := range project.Updates() {
+			if update.Within(now, models.RecentWindow) {
+				recent++
+			}
 		}
 	}
 

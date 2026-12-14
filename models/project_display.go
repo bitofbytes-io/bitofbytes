@@ -10,8 +10,9 @@ import (
 )
 
 // RecentWindow is how recently a project must have been updated to count as
-// recently updated: it earns the "Updated recently" badge and counts toward the
-// home changelog total. It is a rolling window, not a calendar month.
+// recently updated: it earns the "Updated recently" badge, and every update
+// inside it counts toward the home changelog total. It is a rolling window,
+// not a calendar month.
 const RecentWindow = 30 * 24 * time.Hour
 
 const (
@@ -33,11 +34,12 @@ func (p Project) StartedOn() time.Time {
 
 // UpdatedWithin reports whether the last update falls within d before now.
 func (p Project) UpdatedWithin(now time.Time, d time.Duration) bool {
-	updated := p.UpdatedOn()
-	if updated.IsZero() {
-		return false
-	}
-	return !updated.After(now) && now.Sub(updated) <= d
+	return within(p.UpdatedOn(), now, d)
+}
+
+// within reports whether t is a known date within d before now.
+func within(t, now time.Time, d time.Duration) bool {
+	return !t.IsZero() && !t.After(now) && now.Sub(t) <= d
 }
 
 // UpdatedShort is the last update as "Sep 6".
