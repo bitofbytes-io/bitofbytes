@@ -23,17 +23,12 @@ type sample struct {
 // ring is a fixed-capacity buffer of poll samples. Once full, a new sample
 // overwrites the oldest. It is not safe for concurrent use; Checker guards it.
 type ring struct {
-	samples []sample
+	samples [historyCapacity]sample
 	next    int // index the next sample is written to
 	full    bool
 }
 
-func newRing(capacity int) ring { return ring{samples: make([]sample, capacity)} }
-
 func (r *ring) add(at time.Time, up bool) {
-	if len(r.samples) == 0 {
-		return
-	}
 	r.samples[r.next] = sample{at: at, up: up}
 	r.next++
 	if r.next == len(r.samples) {

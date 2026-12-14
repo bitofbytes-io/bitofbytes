@@ -121,14 +121,10 @@ func New() *Checker { return newChecker(projectTargets()) }
 
 func newChecker(targets []target) *Checker {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	history := make([]ring, len(targets))
-	for i := range history {
-		history[i] = newRing(historyCapacity)
-	}
 	return &Checker{
 		targets:  targets,
 		results:  make([]result, len(targets)),
-		history:  history,
+		history:  make([]ring, len(targets)),
 		interval: pollInterval,
 		now:      time.Now,
 		client: &http.Client{
