@@ -90,8 +90,8 @@ func (lrw *loggingResponseWriter) Unwrap() http.ResponseWriter {
 }
 
 func (lrw *loggingResponseWriter) recordStatus(code int) {
-	// Informational responses can precede the final status.
-	if lrw.status == 0 && code >= http.StatusOK {
+	// Like net/http, treat 101 as final and other 1xx responses as informational.
+	if lrw.status == 0 && (code == http.StatusSwitchingProtocols || code >= http.StatusOK) {
 		lrw.status = code
 	}
 }
