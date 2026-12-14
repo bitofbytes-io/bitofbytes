@@ -89,7 +89,7 @@ make local
 
 `make local` loads `.env` each time Air launches the app. After editing `.env`, save a watched file, such as a Go source file, to trigger a rebuild and apply the new values.
 
-Run the same checks as CI with (requires `golangci-lint` `v2.15.0` on `PATH`):
+Run the same checks as CI with (requires `golangci-lint` `v2.16.0` on `PATH`):
 
 ```bash
 make check
@@ -99,7 +99,7 @@ That runs golangci-lint (linters including `govet`, plus gofmt and goimports for
 
 CI also scans for reachable vulnerabilities with a pinned `govulncheck` (`GOVULNCHECK_VERSION` in the `Makefile`). Run the same check locally with `make vuln` (needs network access to fetch the tool and the vulnerability database).
 
-The scripts under `static/` ship as-is, so CI also syntax-checks them with `node --check` and compiles each as a classic browser script (`scripts/check-classic-script.js`, via `vm.Script`, which rejects a top-level `return`, `import`, or `export`; `node --check` accepts a top-level `return` as CommonJS, and `import`/`export` when it parses the file as an ES module). Neither check runs the script. Run the same checks locally with `make js-check` (needs Node on `PATH`; CI uses Node 24). It covers every `static/*.js` file, so new scripts are picked up automatically.
+The scripts under `static/` ship as-is, so CI also syntax-checks them with `node --check` and compiles each as a classic browser script (`scripts/check-classic-script.js`, via `vm.Script`, which rejects a top-level `return`, `import`, or `export`; `node --check` accepts a top-level `return` as CommonJS, and `import`/`export` when it parses the file as an ES module). Neither check runs the script. Run the same checks locally with `make js-check` (needs Node on `PATH`; CI uses Node 26). It covers every `static/*.js` file, so new scripts are picked up automatically.
 
 Portfolio content is maintained in `models/project.go`; templates and static assets live under `templates/` and `static/`.
 
