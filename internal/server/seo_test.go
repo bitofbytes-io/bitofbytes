@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"html"
-	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -19,16 +17,6 @@ var (
 	jsonLDPattern = regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
 )
 
-func get(t *testing.T, path string) *httptest.ResponseRecorder {
-	t.Helper()
-	rr := httptest.NewRecorder()
-	newTestHandler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("%s status = %d, want %d", path, rr.Code, http.StatusOK)
-	}
-	return rr
-}
-
 func metaContent(t *testing.T, body, attr, name string) string {
 	t.Helper()
 	m := regexp.MustCompile(`<meta ` + attr + `="` + regexp.QuoteMeta(name) + `" content="([^"]*)">`).FindStringSubmatch(body)
@@ -40,10 +28,26 @@ func metaContent(t *testing.T, body, attr, name string) string {
 
 func TestEveryPageHasUniqueTitleAndMetadata(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	titles := map[string]string{}
 	for _, page := range pagePaths() {
-		body := get(t, page).Body.String()
+		rr := get(t, handler, page)
+		body := rr.Body.String()
+		if got := rr.Header().Get("Content-Type"); got != "text/html" {
+			t.Errorf("%s Content-Type = %q, want text/html", page, got)
+		}
+		if strings.Contains(body, "noindex") || strings.Contains(rr.Header().Get("X-Robots-Tag"), "noindex") {
+			t.Errorf("%s is noindex", page)
+		}
+		path, _, filtered := strings.Cut(page, "?")
+		canonical := "https://bitofbytes.io" + path
+		if tag := `<link rel="canonical" href="` + canonical + `">`; !strings.Contains(body, tag) {
+			t.Errorf("%s missing %s", page, tag)
+		}
+		if got := metaContent(t, body, "property", "og:url"); got != canonical {
+			t.Errorf("%s og:url = %q, want %q", page, got, canonical)
+		}
 
 		m := titlePattern.FindStringSubmatch(body)
 		if m == nil {
@@ -53,7 +57,7 @@ func TestEveryPageHasUniqueTitleAndMetadata(t *testing.T) {
 		if title == "" {
 			t.Errorf("%s has an empty title", page)
 		}
-		if page != "/projects?sort=newest" && page != "/updates?project=carma" {
+		if !filtered {
 			if other, ok := titles[title]; ok {
 				t.Errorf("%s and %s share the title %q", page, other, title)
 			}
@@ -84,33 +88,12 @@ func TestEveryPageHasUniqueTitleAndMetadata(t *testing.T) {
 	}
 }
 
-func TestCanonicalURLsUseApexHostWithoutQuery(t *testing.T) {
-	t.Parallel()
-
-	tests := map[string]string{
-		"/":                      "https://bitofbytes.io/",
-		"/projects":              "https://bitofbytes.io/projects",
-		"/projects?sort=newest":  "https://bitofbytes.io/projects",
-		"/projects/carma":        "https://bitofbytes.io/projects/carma",
-		"/updates":               "https://bitofbytes.io/updates",
-		"/updates?project=noted": "https://bitofbytes.io/updates",
-	}
-	for page, want := range tests {
-		body := get(t, page).Body.String()
-		if tag := `<link rel="canonical" href="` + want + `">`; !strings.Contains(body, tag) {
-			t.Errorf("%s missing %s", page, tag)
-		}
-		if got := metaContent(t, body, "property", "og:url"); got != want {
-			t.Errorf("%s og:url = %q, want %q", page, got, want)
-		}
-	}
-}
-
 func TestProjectDetailMetadataComesFromProject(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	for _, project := range models.Projects() {
-		body := get(t, "/projects/"+project.Slug).Body.String()
+		body := get(t, handler, "/projects/"+project.Slug).Body.String()
 
 		if m := titlePattern.FindStringSubmatch(body); m == nil || html.UnescapeString(m[1]) != project.Name+" | BitOfBytes" {
 			t.Errorf("%s title = %v, want %q", project.Slug, m, project.Name+" | BitOfBytes")
@@ -134,10 +117,11 @@ func TestProjectDetailMetadataComesFromProject(t *testing.T) {
 // 'unsafe-inline' for scripts.
 func TestJSONLDIsAnInertDataBlock(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	wantTypes := map[string]string{"/": "Person", "/projects/carma": "SoftwareApplication"}
 	for _, page := range pagePaths() {
-		rr := get(t, page)
+		rr := get(t, handler, page)
 		body := rr.Body.String()
 		blocks := jsonLDPattern.FindAllStringSubmatch(body, -1)
 
@@ -175,7 +159,7 @@ func TestJSONLDIsAnInertDataBlock(t *testing.T) {
 func TestRobotsTxtPointsAtSitemap(t *testing.T) {
 	t.Parallel()
 
-	rr := get(t, "/robots.txt")
+	rr := get(t, newTestHandler(), "/robots.txt")
 	if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/plain") {
 		t.Errorf("Content-Type = %q, want text/plain", got)
 	}
@@ -193,7 +177,7 @@ func TestRobotsTxtPointsAtSitemap(t *testing.T) {
 func TestSitemapListsEveryPage(t *testing.T) {
 	t.Parallel()
 
-	rr := get(t, "/sitemap.xml")
+	rr := get(t, newTestHandler(), "/sitemap.xml")
 	if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/xml") {
 		t.Errorf("Content-Type = %q, want application/xml", got)
 	}
@@ -215,6 +199,9 @@ func TestSitemapListsEveryPage(t *testing.T) {
 
 	lastMods := map[string]string{}
 	for _, u := range set.URLs {
+		if strings.Contains(u.Loc, "?") {
+			t.Errorf("sitemap lists a filtered URL: %s", u.Loc)
+		}
 		if _, dup := lastMods[u.Loc]; dup {
 			t.Errorf("sitemap lists %s twice", u.Loc)
 		}

@@ -13,7 +13,7 @@ import (
 func TestFeedIsAtomOfEveryUpdate(t *testing.T) {
 	t.Parallel()
 
-	rr := get(t, "/feed.xml")
+	rr := get(t, newTestHandler(), "/feed.xml")
 	if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/atom+xml") {
 		t.Errorf("Content-Type = %q, want application/atom+xml", got)
 	}
@@ -87,7 +87,7 @@ func TestFeedIsAtomOfEveryUpdate(t *testing.T) {
 func TestUpdatesPageListsEveryUpdateNewestFirst(t *testing.T) {
 	t.Parallel()
 
-	body := html.UnescapeString(get(t, "/updates").Body.String())
+	body := html.UnescapeString(get(t, newTestHandler(), "/updates").Body.String())
 	updates := models.AllUpdates()
 	if got := strings.Count(body, `class="nc-timeline__item`); got != len(updates) {
 		t.Errorf("timeline items = %d, want %d", got, len(updates))
@@ -110,19 +110,19 @@ func TestUpdatesPageListsEveryUpdateNewestFirst(t *testing.T) {
 
 func TestPagesAdvertiseTheFeed(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	for _, page := range pagePaths() {
-		body := get(t, page).Body.String()
+		body := get(t, handler, page).Body.String()
 		if want := `<link rel="alternate" type="application/atom+xml" title="BitOfBytes project updates" href="/feed.xml">`; !strings.Contains(body, want) {
 			t.Errorf("%s missing feed autodiscovery link", page)
 		}
 		if want := `<a href="/feed.xml" type="application/atom+xml">Subscribe</a>`; !strings.Contains(body, want) {
 			t.Errorf("%s footer missing Subscribe link", page)
 		}
-	}
-
-	if home := get(t, "/").Body.String(); !strings.Contains(home, `href="/updates">See all updates`) {
-		t.Error("home page missing See all updates link")
+		if page == "/" && !strings.Contains(body, `href="/updates">See all updates`) {
+			t.Error("home page missing See all updates link")
+		}
 	}
 }
 
@@ -151,9 +151,10 @@ type atomDoc struct {
 
 func TestProjectFeedHasOnlyThatProjectsUpdates(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	for _, project := range models.Projects() {
-		rr := get(t, "/projects/"+project.Slug+"/feed.xml")
+		rr := get(t, handler, "/projects/"+project.Slug+"/feed.xml")
 		if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/atom+xml") {
 			t.Errorf("%s Content-Type = %q, want application/atom+xml", project.Slug, got)
 		}
@@ -205,10 +206,11 @@ func TestProjectFeedHasOnlyThatProjectsUpdates(t *testing.T) {
 
 func TestUpdatesPageFiltersByProject(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	project := models.Projects()[0]
 	updates := project.Updates()
-	body := html.UnescapeString(get(t, "/updates?project="+project.Slug).Body.String())
+	body := html.UnescapeString(get(t, handler, "/updates?project="+project.Slug).Body.String())
 
 	if got := strings.Count(body, `class="nc-timeline__item`); got != len(updates) {
 		t.Errorf("timeline items = %d, want %d", got, len(updates))
@@ -233,7 +235,7 @@ func TestUpdatesPageFiltersByProject(t *testing.T) {
 		t.Errorf("active chips = %d, want 1", got)
 	}
 
-	all := html.UnescapeString(get(t, "/updates").Body.String())
+	all := html.UnescapeString(get(t, handler, "/updates").Body.String())
 	if !strings.Contains(all, `<a class="nc-chip" href="/updates" aria-current="true">All projects`) {
 		t.Error("unfiltered page does not mark All projects current")
 	}
@@ -246,18 +248,20 @@ func TestUpdatesPageFiltersByProject(t *testing.T) {
 
 func TestUpdatesPageIgnoresUnknownProject(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
-	got := get(t, "/updates?project=nope").Body.String()
-	if want := get(t, "/updates").Body.String(); got != want {
+	got := get(t, handler, "/updates?project=nope").Body.String()
+	if want := get(t, handler, "/updates").Body.String(); got != want {
 		t.Error("unknown ?project= changed the updates page")
 	}
 }
 
 func TestProjectPageLinksItsFeed(t *testing.T) {
 	t.Parallel()
+	handler := newTestHandler()
 
 	for _, project := range models.Projects() {
-		body := get(t, "/projects/"+project.Slug).Body.String()
+		body := get(t, handler, "/projects/"+project.Slug).Body.String()
 		for _, want := range []string{
 			`href="/projects/` + project.Slug + `/feed.xml" type="application/atom+xml">Atom feed`,
 			`href="/updates?project=` + project.Slug + `">All `,

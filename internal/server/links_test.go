@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/DryWaters/bitofbytes/models"
 )
 
 var (
@@ -42,44 +44,70 @@ func TestEveryInternalLinkAndAssetResolves(t *testing.T) {
 	handler := newTestHandler()
 
 	queue := pagePaths()
-	seen := map[string]bool{}
-	for _, page := range queue {
-		seen[page] = true
-	}
+	// Seed pages are queued even if no other page links to them.
 	from := map[string]string{}
-	linked := map[string]bool{}
-	checked := 0
-
+	for _, page := range queue {
+		from[page] = ""
+	}
+	mediaTypes := map[string]string{}
 	for len(queue) > 0 {
 		target := queue[0]
 		queue = queue[1:]
 
 		rr := httptest.NewRecorder()
 		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, target, nil))
-		checked++
-		if rr.Code != http.StatusOK {
-			t.Errorf("%s (linked from %q) status = %d, want %d", target, from[target], rr.Code, http.StatusOK)
+		if rr.Code != http.StatusOK || rr.Body.Len() == 0 {
+			t.Errorf("%s (linked from %q) status = %d, %d bytes", target, from[target], rr.Code, rr.Body.Len())
 			continue
 		}
-		if mediaType, _, _ := mime.ParseMediaType(rr.Header().Get("Content-Type")); mediaType != "text/html" {
+		if strings.HasPrefix(target, "/static/") {
+			path, query, _ := strings.Cut(target, "?")
+			if (strings.HasSuffix(path, ".css") || strings.HasSuffix(path, ".js")) && query != "v="+testAssetVersion {
+				t.Errorf("%s links to %s without ?v=%s", from[target], target, testAssetVersion)
+			}
+		}
+		mediaType, _, _ := mime.ParseMediaType(rr.Header().Get("Content-Type"))
+		mediaTypes[target] = mediaType
+		if mediaType != "text/html" {
 			continue
 		}
 		for _, link := range internalLinks(rr.Body.String()) {
-			linked[link] = true
-			if !seen[link] {
-				seen[link] = true
-				from[link] = target
+			if _, queued := from[link]; !queued {
 				queue = append(queue, link)
 			}
+			from[link] = target
 		}
 	}
 
-	for _, want := range []string{"/static/daniel-waters-resume.pdf", "/feed.xml", "/projects/carma", "/projects/carma/feed.xml"} {
-		if !linked[want] {
-			t.Errorf("no page links to %s; the crawl is not reaching it", want)
+	for _, want := range []string{
+		"/feed.xml", "/projects/carma", "/projects/carma/feed.xml",
+		"/static/daniel-waters-resume.pdf",
+		"/static/styles.css?v=" + testAssetVersion,
+		"/static/nocturne.js?v=" + testAssetVersion,
+		"/static/screenshot-viewer.js?v=" + testAssetVersion,
+	} {
+		if from[want] == "" {
+			t.Errorf("no page links to %s", want)
 		}
 	}
-	t.Logf("checked %d internal targets", checked)
+
+	// Check every catalogue screenshot against the responses from the crawl.
+	shots := 0
+	for _, project := range models.Projects() {
+		for _, shot := range project.Screenshots {
+			if shot.Path == "" {
+				continue
+			}
+			shots++
+			if !strings.HasSuffix(shot.Path, ".webp") || mediaTypes[shot.Path] != "image/webp" {
+				t.Errorf("%s: expected a linked .webp served as image/webp, got %q", shot.Path, mediaTypes[shot.Path])
+			}
+		}
+	}
+	if shots == 0 {
+		t.Fatal("no project screenshots in the catalogue")
+	}
+	t.Logf("checked %d internal targets including %d screenshots", len(mediaTypes), shots)
 }
 
 func TestInternalLinksIgnoresHTMLComments(t *testing.T) {
