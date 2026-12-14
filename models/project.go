@@ -1,6 +1,9 @@
 package models
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 type Project struct {
 	Slug    string
@@ -47,10 +50,10 @@ func Projects() []Project {
 			HealthURL:       "https://carma.bitofbytes.io/health",
 			LastUpdate:      "December 1, 2026",
 			FirstCommitDate: "2026-07-31",
-			Notes:           "Most recent work adds a Next 12 months forecast on the garage dashboard, listing each vehicle's expected services with a date and an estimated cost, plus a total. A record dated in the future no longer changes the current mileage or reminders until that date.",
+			Notes:           "Adds a Next 12 months forecast on the garage dashboard, listing each vehicle's expected services with a date and an estimated cost, plus a total. A record dated in the future no longer changes the current mileage or reminders until that date.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 30, 2026", Note: "Most recent work shows cost per mile on the vehicle page for the last 12 months and all time, each with the spend and mileage behind that figure."},
-				{Date: "November 19, 2026", Note: "Most recent work lets you restore an archived vehicle so it returns to the garage with its service history and reminders."},
+				{Date: "November 30, 2026", Note: "Shows cost per mile on the vehicle page for the last 12 months and all time, each with the spend and mileage behind that figure."},
+				{Date: "November 19, 2026", Note: "Lets you restore an archived vehicle so it returns to the garage with its service history and reminders."},
 			},
 			Tech: []string{
 				"Go",
@@ -94,10 +97,10 @@ func Projects() []Project {
 			HealthURL:       "https://noted.bitofbytes.io/api/health",
 			LastUpdate:      "November 23, 2026",
 			FirstCommitDate: "2026-07-13",
-			Notes:           "Most recent work adds a Half turn layout in page mode. Each turn moves half a page and the next one finishes it, and that choice stays on the device.",
+			Notes:           "Adds a Half turn layout in page mode. Each turn moves half a page and the next one finishes it, and that choice stays on the device.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 10, 2026", Note: "Most recent work adds a metronome in the reader, with tempo, tap tempo, and beats per bar remembered for each piece. On a wide landscape screen, page mode can show two pages side by side, and that choice stays on the device."},
-				{Date: "October 23, 2026", Note: "Most recent work keeps you signed in longer, and coming back from a piece keeps your search, filter, and sort without pulling that piece out of title order. Musical keys and opus numbers match more precisely, and a piece can store its opus and key."},
+				{Date: "November 10, 2026", Note: "Adds a metronome in the reader, with tempo, tap tempo, and beats per bar remembered for each piece. On a wide landscape screen, page mode can show two pages side by side, and that choice stays on the device."},
+				{Date: "October 23, 2026", Note: "Keeps you signed in longer, and coming back from a piece keeps your search, filter, and sort without pulling that piece out of title order. Musical keys and opus numbers match more precisely, and a piece can store its opus and key."},
 			},
 			Hobby: "piano",
 			Tech: []string{
@@ -143,10 +146,10 @@ func Projects() []Project {
 			HealthURL:       "https://dined.bitofbytes.io/health",
 			LastUpdate:      "November 23, 2026",
 			FirstCommitDate: "2026-05-10",
-			Notes:           "Most recent work lets you add a restaurant to Want to Try by pasting a Google Maps link. The save form fills in the place, and a link that does not lead to a place shows an error and keeps what you pasted.",
+			Notes:           "Lets you add a restaurant to Want to Try by pasting a Google Maps link. The save form fills in the place, and a link that does not lead to a place shows an error and keeps what you pasted.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 17, 2026", Note: "Most recent work adds a year in review: dines by month, new and repeat places, the most visited, the highest rated, and each person's top pick. The trophy case links to this year and last year."},
-				{Date: "November 12, 2026", Note: "Most recent work lists places averaging 7 or higher that you have not visited in over six months, with the last visit and the average rating, on the page where you pick where to eat next."},
+				{Date: "November 17, 2026", Note: "Adds a year in review: dines by month, new and repeat places, the most visited, the highest rated, and each person's top pick. The trophy case links to this year and last year."},
+				{Date: "November 12, 2026", Note: "Lists places averaging 7 or higher that you have not visited in over six months, with the last visit and the average rating, on the page where you pick where to eat next."},
 			},
 			Tech: []string{
 				"Go",
@@ -190,10 +193,10 @@ func Projects() []Project {
 			HealthURL:       "https://permitpal.bitofbytes.io/health",
 			LastUpdate:      "November 16, 2026",
 			FirstCommitDate: "2026-05-01",
-			Notes:           "Most recent work uses a dark palette when the device prefers dark colors, and shows badges for 10, 30, 45, and 60 total hours and for finishing the night hours. You can save a road-test appointment, and the page counts down to that date and warns when it falls before the permit hold ends or the hours are likely to come up short.",
+			Notes:           "Uses a dark palette when the device prefers dark colors, and shows badges for 10, 30, 45, and 60 total hours and for finishing the night hours. You can save a road-test appointment, and the page counts down to that date and warns when it falls before the permit hold ends or the hours are likely to come up short.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 13, 2026", Note: "Most recent work lets you add PermitPal to your home screen, with the app icon."},
-				{Date: "October 27, 2026", Note: "Most recent work adds a road-test readiness card, a chart of weekly credited hours, a count of days since the last drive, and the date each skill was mastered. The card lists the hours and skills still left and says Ready when both are met, the chart marks weeks over the weekly cap, and a gap longer than a week is highlighted."},
+				{Date: "November 13, 2026", Note: "Lets you add PermitPal to your home screen, with the app icon."},
+				{Date: "October 27, 2026", Note: "Adds a road-test readiness card, a chart of weekly credited hours, a count of days since the last drive, and the date each skill was mastered. The card lists the hours and skills still left and says Ready when both are met, the chart marks weeks over the weekly cap, and a gap longer than a week is highlighted."},
 			},
 			Tech: []string{
 				"Go",
@@ -237,10 +240,10 @@ func Projects() []Project {
 			HealthURL:       "https://learnd.bitofbytes.io/health",
 			LastUpdate:      "November 11, 2026",
 			FirstCommitDate: "2026-01-02",
-			Notes:           "Most recent work tells you when a saved resource could not be filled in or summarized, lets you show just those entries, and retries them together. A failed summary is marked on its entry.",
+			Notes:           "Tells you when a saved resource could not be filled in or summarized, lets you show just those entries, and retries them together. A failed summary is marked on its entry.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 9, 2026", Note: "Most recent work charts learning time by tag on reports, counts entries with no tag, and opens a tag's entries from that chart."},
-				{Date: "October 18, 2026", Note: "Most recent work added dashboard search with tag and type filters, tag suggestions as you type, and a desktop bookmarklet that opens capture with the page you are on already filled in. Sharing a link into the app fills in the address, and reports show a weekly time chart and how many days you learned this month."},
+				{Date: "November 9, 2026", Note: "Charts learning time by tag on reports, counts entries with no tag, and opens a tag's entries from that chart."},
+				{Date: "October 18, 2026", Note: "Added dashboard search with tag and type filters, tag suggestions as you type, and a desktop bookmarklet that opens capture with the page you are on already filled in. Sharing a link into the app fills in the address, and reports show a weekly time chart and how many days you learned this month."},
 			},
 			Tech: []string{
 				"Go",
@@ -284,10 +287,10 @@ func Projects() []Project {
 			HealthURL:       "https://dejaview.bitofbytes.io/health",
 			LastUpdate:      "November 18, 2026",
 			FirstCommitDate: "2026-01-04",
-			Notes:           "Most recent work adds Picks Over Time to the Trophy Room, showing the movies added each month for the last 12 months and who picked them.",
+			Notes:           "Adds Picks Over Time to the Trophy Room, showing the movies added each month for the last 12 months and who picked them.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 12, 2026", Note: "Most recent work shows a backdrop, tagline, genres, and an IMDb link on the movie page when those details are available."},
-				{Date: "November 11, 2026", Note: "Most recent work adds How Everyone Rates to the Trophy Room, with each person's score spread, average, and most common rating. It also adds Decades We Watch, a chart of how many movies fall in each release decade."},
+				{Date: "November 12, 2026", Note: "Shows a backdrop, tagline, genres, and an IMDb link on the movie page when those details are available."},
+				{Date: "November 11, 2026", Note: "Adds How Everyone Rates to the Trophy Room, with each person's score spread, average, and most common rating. It also adds Decades We Watch, a chart of how many movies fall in each release decade."},
 			},
 			Tech: []string{
 				"Go",
@@ -330,10 +333,10 @@ func Projects() []Project {
 			HealthURL:       "https://bitofbytes.io/health",
 			LastUpdate:      "November 19, 2026",
 			FirstCommitDate: "2024-06-29",
-			Notes:           "Most recent work adds previous and next links on each project page, and the status page shows uptime over the last 24 hours. The updates page can show a single project, and each project has its own update feed.",
+			Notes:           "Adds previous and next links on each project page, and the status page shows uptime over the last 24 hours. The updates page can show a single project, and each project has its own update feed.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 18, 2026", Note: "Most recent work shows a page in the site's design when an address does not match anything, with links to home, projects, and updates."},
-				{Date: "November 9, 2026", Note: "Most recent work follows the device color setting, using a light palette when the device prefers light colors and the dark look when it prefers dark."},
+				{Date: "November 18, 2026", Note: "Shows a page in the site's design when an address does not match anything, with links to home, projects, and updates."},
+				{Date: "November 9, 2026", Note: "Follows the device color setting, using a light palette when the device prefers light colors and the dark look when it prefers dark."},
 			},
 			Tech: []string{
 				"Go",
@@ -374,10 +377,10 @@ func Projects() []Project {
 			HealthURL:       "https://anthology.bitofbytes.io/api/health",
 			LastUpdate:      "October 8, 2026",
 			FirstCommitDate: "2025-10-30",
-			Notes:           "Most recent work added a CSV import preview with duplicate checks and explicit save, and improved book lookup using either ISBN format.",
+			Notes:           "Added a CSV import preview with duplicate checks and explicit save, and improved book lookup using either ISBN format.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "September 30, 2026", Note: "Most recent work made CSV exports re-importable without losing series details, improved import feedback, and kept shelf and catalogue updates more reliable."},
-				{Date: "September 6, 2026", Note: "Most recent work improved shelf feedback, preserved media placements, enforced series limits, strengthened CSV exports, and restored public API health checks."},
+				{Date: "September 30, 2026", Note: "Made CSV exports re-importable without losing series details, improved import feedback, and kept shelf and catalogue updates more reliable."},
+				{Date: "September 6, 2026", Note: "Improved shelf feedback, preserved media placements, enforced series limits, strengthened CSV exports, and restored public API health checks."},
 			},
 			Hobby: "videogames",
 			Tech: []string{
@@ -417,15 +420,8 @@ func Projects() []Project {
 	}
 
 	slices.SortFunc(projects, func(a, b Project) int {
-		switch {
-		case a.FirstCommitDate > b.FirstCommitDate:
-			return -1
-		case a.FirstCommitDate < b.FirstCommitDate:
-			return 1
-		default:
-			return 0
-		}
+		return cmp.Compare(b.FirstCommitDate, a.FirstCommitDate)
 	})
 
-	return slices.Clone(projects)
+	return projects
 }

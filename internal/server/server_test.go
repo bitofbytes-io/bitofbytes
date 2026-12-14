@@ -237,7 +237,7 @@ func TestPortfolioPreservesProjectContentAndScreenshots(t *testing.T) {
 			body := html.UnescapeString(get(t, handler, "/projects/"+project.Slug).Body.String())
 			want := []string{
 				`data-route="projects"`, project.Name, project.Tagline, project.RepoURL, project.LiveURL,
-				project.UpdatedLong(), project.StartedLong(), project.LatestNote(),
+				project.UpdatedLong(), project.StartedLong(), project.Notes,
 			}
 			want = append(want, project.Paragraphs...)
 			want = append(want, project.Tech...)

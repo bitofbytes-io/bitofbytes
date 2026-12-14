@@ -39,8 +39,8 @@
                 <h2 class="nc-heading nc-heading--sub" id="overview-title">What it does</h2>
                 {{ range .Project.Paragraphs }}<p class="nc-prose">{{ . }}</p>{{ end }}
                 <h2 class="nc-heading nc-heading--sub">Highlights</h2>
-                <ol class="nc-highlights">
-                    {{ range .Project.NumberedHighlights }}<li><span aria-hidden="true">{{ .Numeral }}</span>{{ .Text }}</li>{{ end }}
+                <ol class="nc-highlights" role="list">
+                    {{ range .Project.Highlights }}<li><span aria-hidden="true"></span>{{ . }}</li>{{ end }}
                 </ol>
             </section>
 

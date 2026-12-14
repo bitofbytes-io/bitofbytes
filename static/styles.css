@@ -274,9 +274,10 @@ body { margin: 0; min-width: 320px; }
   .nc-timeline__name { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--accent); }
   .nc-timeline__entry:hover .nc-timeline__name { text-decoration: underline; text-underline-offset: 3px; }
 
-  .nc-highlights { margin: 0; padding: 0; list-style: none; }
-  .nc-highlights li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); font-size: 17px; line-height: 1.6; color: var(--ink-soft); }
+  .nc-highlights { counter-reset: highlight; margin: 0; padding: 0; list-style: none; }
+  .nc-highlights li { counter-increment: highlight; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); font-size: 17px; line-height: 1.6; color: var(--ink-soft); }
   .nc-highlights li:last-child { border-bottom: 1px solid var(--line); }
+  .nc-highlights li > span::before { content: counter(highlight, lower-roman) "."; }
   .nc-highlights li > span { font-family: var(--font-display); font-style: italic; font-size: 24px; line-height: 1.1; color: var(--accent); }
 
   .nc-hero-shot { width: 460px; height: 614px; object-fit: cover; border-radius: var(--radius-xl); border: 1px solid var(--line-image); box-shadow: var(--shadow-lift); display: block; }

@@ -21,7 +21,7 @@
                 </a>
                 {{ end }}
             </div>
-            {{ range .BlackKeys }}<div class="nc-black nc-black--pos-{{ .Pos }}" aria-hidden="true"></div>{{ end }}
+            {{ range .BlackKeys }}<div class="nc-black nc-black--pos-{{ . }}" aria-hidden="true"></div>{{ end }}
         </div>
         <div class="nc-octave__caption">
             <p class="nc-legend">
@@ -47,7 +47,7 @@
                 <span class="nc-featured__meta">
                     <span class="nc-featured__head"><span class="nc-featured__name">{{ .Name }}</span><span class="nc-featured__date">{{ .UpdatedShort }}</span></span>
                     <span class="nc-featured__tagline">{{ .Tagline }}</span>
-                    <span class="nc-featured__note">{{ .LatestNote }}</span>
+                    <span class="nc-featured__note">{{ .Notes }}</span>
                 </span>
             </a>
             {{ end }}{{ end }}
@@ -55,7 +55,7 @@
                 {{ range .Updates }}
                 <a class="nc-ledger__row" href="/projects/{{ .Slug }}">
                     <span class="nc-ledger__date">{{ .UpdatedShort }}</span>
-                    <span class="nc-ledger__body"><span class="nc-ledger__name">{{ .Name }}</span><span class="nc-ledger__note">{{ .LatestNote }}</span></span>
+                    <span class="nc-ledger__body"><span class="nc-ledger__name">{{ .Name }}</span><span class="nc-ledger__note">{{ .Notes }}</span></span>
                 </a>
                 {{ end }}
                 <a class="nc-link-arrow nc-ledger__all" href="/updates">See all updates

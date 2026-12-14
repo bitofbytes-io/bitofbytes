@@ -10,7 +10,6 @@ type FeedEntry struct {
 	Slug string
 	Name string
 	Date time.Time
-	// Note is the update with its "Most recent work" lead-in removed.
 	Note string
 }
 
@@ -49,7 +48,7 @@ func updatesOf(projects []Project) []FeedEntry {
 		if err != nil {
 			return
 		}
-		entries = append(entries, FeedEntry{Slug: project.Slug, Name: project.Name, Date: t, Note: displayUpdateNote(note)})
+		entries = append(entries, FeedEntry{Slug: project.Slug, Name: project.Name, Date: t, Note: note})
 	}
 	for _, project := range projects {
 		add(project, project.LastUpdate, project.Notes)

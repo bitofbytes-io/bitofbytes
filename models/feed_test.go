@@ -14,16 +14,16 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 			Slug:       "carma",
 			Name:       "Carma",
 			LastUpdate: "October 15, 2026",
-			Notes:      "Most recent work added VIN decoding.",
+			Notes:      "Added VIN decoding.",
 			PreviousUpdates: []ProjectUpdate{
-				{Date: "October 4, 2026", Note: "Most recent work secured cookies."},
+				{Date: "October 4, 2026", Note: "Secured cookies."},
 			},
 		},
 		{
 			Slug:       "noted",
 			Name:       "Noted",
 			LastUpdate: "October 15, 2026",
-			Notes:      "Most recent work added search.",
+			Notes:      "Added search.",
 			PreviousUpdates: []ProjectUpdate{
 				{Date: "October 9, 2026", Note: "Fixed the reader."},
 				{Date: "not a date", Note: "Dropped."},
