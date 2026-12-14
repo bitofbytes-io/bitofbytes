@@ -385,6 +385,10 @@ body { margin: 0; min-width: 320px; }
   .nc-viewer__note, .nc-viewer__count { color: var(--ink-subtle); }
   .nc-viewer__count[hidden] { display: none; }
   .nc-viewer :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  /* The viewer keeps its dark scrim in the light scheme, so its caption keeps the dark scheme's ink. */
+  @media (prefers-color-scheme: light) {
+    .nc-viewer__caption { --ink: #E8EEF9; --ink-subtle: #9FB0CC; }
+  }
 
   @media (max-width: 1024px) {
     .nc-wrap { padding-inline: var(--space-7); }

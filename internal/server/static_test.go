@@ -226,6 +226,37 @@ func TestLightSchemeTokensMatchDesignSystem(t *testing.T) {
 	}
 }
 
+var (
+	viewerCaptionLight = regexp.MustCompile(`(?s)@media \(prefers-color-scheme: light\) \{\s*\.nc-viewer__caption \{([^}]*)\}`)
+	inlineProp         = regexp.MustCompile(`(--[\w-]+):\s*([^;]+?)\s*;`)
+)
+
+// The screenshot viewer is a dark scrim in both schemes, so in the light scheme
+// its caption must keep the dark scheme's ink or the title disappears.
+func TestViewerCaptionKeepsDarkInkInLightScheme(t *testing.T) {
+	t.Parallel()
+	css, err := os.ReadFile(filepath.Clean("../../static/styles.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, caption := rootBlock.FindSubmatch(css), viewerCaptionLight.FindSubmatch(css)
+	if root == nil || caption == nil {
+		t.Fatal("missing :root block or light-scheme .nc-viewer__caption override")
+	}
+	dark, overrides := map[string]string{}, map[string]string{}
+	for _, m := range customProp.FindAllSubmatch(root[1], -1) {
+		dark[string(m[1])] = normaliseToken(string(m[2]))
+	}
+	for _, m := range inlineProp.FindAllSubmatch(caption[1], -1) {
+		overrides[string(m[1])] = normaliseToken(string(m[2]))
+	}
+	for _, name := range []string{"--ink", "--ink-subtle"} {
+		if overrides[name] != dark[name] {
+			t.Errorf("light .nc-viewer__caption %s = %q, want the dark scheme's %q", name, overrides[name], dark[name])
+		}
+	}
+}
+
 func TestPagesDeclareThemeColorPerScheme(t *testing.T) {
 	t.Parallel()
 	rr := httptest.NewRecorder()
