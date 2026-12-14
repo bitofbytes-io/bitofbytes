@@ -227,6 +227,26 @@ func TestHomeKeyboardOrdersByStart(t *testing.T) {
 	}
 }
 
+// The changelog count is updates, not projects: a project's previous updates
+// inside the window count too.
+func TestHomeCountsEveryRecentUpdate(t *testing.T) {
+	t.Parallel()
+	projects := []models.Project{
+		{Slug: "carma", LastUpdate: "September 20, 2026", PreviousUpdates: []models.ProjectUpdate{
+			{Date: "September 1, 2026"},
+			{Date: "August 1, 2026"},
+		}},
+		{Slug: "noted", LastUpdate: "September 6, 2026"},
+	}
+	rr := httptest.NewRecorder()
+	keyboardPortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	// August 1 is outside the 30 days before fixedNow.
+	if got := rr.Body.String(); !strings.HasSuffix(got, "|Two 3") {
+		t.Fatalf("home data = %q, want 3 recent updates", got)
+	}
+}
+
 func TestHomeFeaturesNewestScreenshotOtherThanThisSite(t *testing.T) {
 	t.Parallel()
 	shot := []models.ProjectScreenshot{{Path: "/static/shot.png", Alt: "A screenshot"}}

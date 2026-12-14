@@ -24,6 +24,11 @@ func (e FeedEntry) DateLong() string {
 	return e.Date.Format("Jan 2, 2006")
 }
 
+// Within reports whether the update falls within d before now.
+func (e FeedEntry) Within(now time.Time, d time.Duration) bool {
+	return within(e.Date, now, d)
+}
+
 // AllUpdates is every project's latest and previous updates, newest first.
 func AllUpdates() []FeedEntry {
 	return updatesOf(Projects())
