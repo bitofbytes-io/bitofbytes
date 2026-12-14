@@ -331,6 +331,7 @@ func computedStyle(rules []cssRule, media []string, path ...element) map[string]
 
 func TestComputedStyle(t *testing.T) {
 	t.Parallel()
+	const nestedMediaCSS = `p { color: red } @media (prefers-color-scheme: light) { @media (max-width: 640px) { p { color: blue } } }`
 	root := element{tag: "html"}
 	title := element{tag: "p", classes: []string{"title"}}
 	for _, tt := range []struct {
@@ -398,9 +399,15 @@ func TestComputedStyle(t *testing.T) {
 		},
 		{
 			name:  "all enclosing media conditions must match",
-			css:   `p { color: red } @media (prefers-color-scheme: light) { @media (max-width: 640px) { p { color: blue } } }`,
+			css:   nestedMediaCSS,
 			media: []string{"(prefers-color-scheme: light)"},
 			want:  "red",
+		},
+		{
+			name:  "nested rule applies when both media conditions match",
+			css:   nestedMediaCSS,
+			media: []string{"(prefers-color-scheme: light)", "(max-width: 640px)"},
+			want:  "blue",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
