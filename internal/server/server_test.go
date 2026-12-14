@@ -308,7 +308,9 @@ func TestHomepageKeyboardAndContact(t *testing.T) {
 		"Daniel Waters",
 		`data-route="home"`,
 		`src="/static/nocturne.js?v=` + testAssetVersion + `"`,
-		`data-nc-octave`,
+		`id="keyboard"`,
+		`id="guide"`, `id="phrase"`, `id="shortcuts"`,
+		`id="about"`, `id="projects"`,
 		`data-nc-sound aria-pressed="true"`,
 		`id="contact"`,
 		`Say hello.`,
@@ -322,15 +324,16 @@ func TestHomepageKeyboardAndContact(t *testing.T) {
 			t.Errorf("missing homepage element %q", want)
 		}
 	}
-	onKeys := models.SortByLastUpdate(models.Projects())
-	onKeys = onKeys[:min(len(onKeys), 8)]
-	if got, want := strings.Count(body, `<a class="nc-key`), len(onKeys); got != want {
-		t.Errorf("piano keys = %d, want %d", got, want)
+	if got := strings.Count(body, `data-note="`); got != 25 {
+		t.Errorf("expected two octaves plus high C, got %d keys", got)
 	}
-	for _, project := range onKeys {
-		if want := `href="/projects/` + project.Slug + `" data-note=`; !strings.Contains(body, want) {
-			t.Errorf("missing piano key for %q", project.Slug)
+	for _, slug := range []string{"noted", "carma", "dined", "dejaview"} {
+		if !strings.Contains(body, `class="nc-selection" href="/projects/`+slug+`"`) {
+			t.Errorf("missing selected project %q", slug)
 		}
+	}
+	if strings.Contains(get(t, newTestHandler(), "/projects").Body.String(), "/static/nocturne.js") {
+		t.Error("piano loaded outside Home")
 	}
 }
 

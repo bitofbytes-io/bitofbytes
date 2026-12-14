@@ -3,7 +3,7 @@
     <article>
         <nav class="nc-breadcrumb nc-detail-crumb" aria-label="Breadcrumb"><a href="/projects">Projects</a><span aria-hidden="true">/</span><span aria-current="page">{{ .Project.Name }}</span></nav>
 
-        <header class="nc-detail-hero{{ if not .Project.Thumbnail.Path }} nc-detail-hero--solo{{ end }}">
+        <header class="nc-detail-hero{{ if not .Project.HeroImage.Path }} nc-detail-hero--solo{{ end }}">
             <div class="nc-detail-hero__intro">
                 {{ if eq .Project.Hobby "piano" }}
                 <p class="nc-eyebrow nc-eyebrow--accent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="1.5"></rect><line x1="7.5" y1="12" x2="7.5" y2="19"></line><line x1="12" y1="12" x2="12" y2="19"></line><line x1="16.5" y1="12" x2="16.5" y2="19"></line></svg>Built for the piano bench</p>
@@ -29,7 +29,7 @@
                     <div><dt>Stack</dt><dd>{{ .Project.StackSummary }}</dd></div>
                 </dl>
             </div>
-            {{ with .Project.Thumbnail }}{{ if .Path }}
+            {{ with .Project.HeroImage }}{{ if .Path }}
             <img class="nc-hero-shot" src="{{ .Path }}" alt="{{ .Alt }}">
             {{ end }}{{ end }}
         </header>

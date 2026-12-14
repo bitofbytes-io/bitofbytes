@@ -15,7 +15,6 @@ func TestProjectDisplayDates(t *testing.T) {
 		{"UpdatedLong", p.UpdatedLong(), "Sep 6, 2026"},
 		{"StartedLong", p.StartedLong(), "Oct 30, 2025"},
 		{"StartedMonth", p.StartedMonth(), "Oct 2025"},
-		{"StartedKey", p.StartedKey(), "since Oct '25"},
 	} {
 		if tt.got != tt.want {
 			t.Errorf("%s = %q, want %q", tt.name, tt.got, tt.want)
@@ -25,9 +24,6 @@ func TestProjectDisplayDates(t *testing.T) {
 	bad := Project{LastUpdate: "soon", FirstCommitDate: "someday"}
 	if got := bad.UpdatedLong(); got != "soon" {
 		t.Errorf("unparseable UpdatedLong = %q, want the raw value", got)
-	}
-	if got := bad.StartedKey(); got != "" {
-		t.Errorf("unparseable StartedKey = %q, want empty", got)
 	}
 }
 
@@ -118,5 +114,22 @@ func TestSortByLastUpdateKeepsSameDayOrder(t *testing.T) {
 	}
 	if projects[0].Slug != "older" {
 		t.Fatal("SortByLastUpdate modified its input")
+	}
+}
+
+func TestProjectHeroImage(t *testing.T) {
+	t.Parallel()
+	thumbnail := ProjectScreenshot{Path: "library.webp"}
+	reader := ProjectScreenshot{Path: "reader.webp", Hero: true}
+	p := Project{Screenshots: []ProjectScreenshot{thumbnail, {Hero: true}, reader}}
+	if p.HeroImage() != reader || p.Thumbnail() != thumbnail {
+		t.Error("detail hero should use the designated image without changing the thumbnail")
+	}
+	p.Screenshots = p.Screenshots[:2]
+	if p.HeroImage() != thumbnail {
+		t.Error("missing hero should fall back to the first available image")
+	}
+	if (Project{}).HeroImage().Path != "" {
+		t.Error("project without screenshots should have no hero image")
 	}
 }
