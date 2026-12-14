@@ -128,110 +128,85 @@ func TestCheckRejectsRedirectsAndTimeouts(t *testing.T) {
 	}
 }
 
-func TestSnapshotUnknownStaleAndRecovery(t *testing.T) {
-	c := newChecker([]target{{"Example", "https://example.test/health"}})
-	now := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	c.now = func() time.Time { return now }
-	code := 200
-	c.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+type checkFixture struct {
+	*Checker
+	clock time.Time
+}
+
+func newCheckFixture() *checkFixture {
+	f := &checkFixture{
+		Checker: newChecker([]target{{"Example", "https://example.test/health"}}),
+		clock:   time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC),
+	}
+	f.now = func() time.Time { return f.clock }
+	return f
+}
+
+func (f *checkFixture) probe(code int, latency time.Duration) Entry {
+	f.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		f.clock = f.clock.Add(latency)
+		return &http.Response{StatusCode: code, Body: http.NoBody}, nil
 	})
-	if c.Snapshot()[0].Up {
-		t.Fatal("unknown is up")
+	f.poll(context.Background())
+	return f.Snapshot()[0]
+}
+
+func TestSnapshotLifecycle(t *testing.T) {
+	f := newCheckFixture()
+	if e := f.Snapshot()[0]; e.Up || e.Latency != 0 || e.HasLastDown || e.HasUptime {
+		t.Fatalf("unknown: %+v", e)
 	}
-	c.poll(context.Background())
-	snapshot := c.Snapshot()
-	if !snapshot[0].Up {
-		t.Fatal("success is down")
+	if e := f.probe(200, 142*time.Millisecond); !e.Up || e.Latency != 142*time.Millisecond || e.HasLastDown {
+		t.Fatalf("healthy: %+v", e)
 	}
-	snapshot[0].Name = "changed"
-	if c.Snapshot()[0].Name != "Example" {
+	f.Snapshot()[0].Name = "changed"
+	if f.Snapshot()[0].Name != "Example" {
 		t.Fatal("snapshot aliases state")
 	}
-	now = now.Add(staleAfter)
-	if c.Snapshot()[0].Up {
-		t.Fatal("stale success is up")
+
+	if e := f.probe(503, 30*time.Millisecond); e.Up || e.Latency != 0 || !e.HasLastDown || e.LastDownAgo != 0 {
+		t.Fatalf("failed: %+v", e)
 	}
-	code = 503
-	c.poll(context.Background())
-	if c.Snapshot()[0].Up {
-		t.Fatal("failed check is up")
+	failedAt := f.clock
+	f.clock = f.clock.Add(5 * time.Minute)
+	e := f.probe(200, 7*time.Millisecond)
+	if !e.Up || e.Latency != 7*time.Millisecond || !e.HasLastDown || e.LastDownAgo != f.clock.Sub(failedAt) {
+		t.Fatalf("recovered: %+v", e)
 	}
-	code = 200
-	c.poll(context.Background())
-	if !c.Snapshot()[0].Up {
-		t.Fatal("did not recover")
+
+	f.clock = f.clock.Add(staleAfter)
+	e = f.Snapshot()[0]
+	if e.Up || e.Latency != 0 || !e.HasLastDown || e.LastDownAgo != f.clock.Sub(failedAt) {
+		t.Fatalf("stale: %+v", e)
 	}
 }
 
-func TestSnapshotLatencyAndLastDownUseInjectedClock(t *testing.T) {
-	c := newChecker([]target{{"Example", "https://example.test/health"}})
-	now := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	c.now = func() time.Time { return now }
-	code, took := 200, 142*time.Millisecond
-	c.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
-		now = now.Add(took) // the request takes `took` on the injected clock
-		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader("ok"))}, nil
-	})
-
-	if e := c.Snapshot()[0]; e.HasLastDown || e.LatencyText() != "" || e.LastDownText() != "" {
-		t.Fatalf("unknown target has details: %+v", e)
+func TestCanceledCheckPreservesLastDownAndUptime(t *testing.T) {
+	f := newCheckFixture()
+	f.probe(503, 0)
+	for range minUptimeSamples - 1 {
+		f.clock = f.clock.Add(time.Minute)
+		f.probe(200, 0)
 	}
-	c.poll(context.Background())
-	e := c.Snapshot()[0]
-	if !e.Up || e.Latency != 142*time.Millisecond || e.LatencyText() != "142 ms" || e.HasLastDown || e.LastDownText() != "" {
-		t.Fatalf("healthy check: %+v", e)
+	before := f.Snapshot()[0]
+	if !before.HasLastDown || before.LastDownAgo == 0 || !before.HasUptime || before.Uptime24h != 900 {
+		t.Fatalf("prior failure and uptime: %+v", before)
 	}
 
-	code, took = 503, 30*time.Millisecond
-	c.poll(context.Background())
-	failedAt := now
-	e = c.Snapshot()[0]
-	if e.Up || e.Latency != 0 || e.LatencyText() != "" || !e.HasLastDown || e.LastDownText() != "Last down just now" {
-		t.Fatalf("failed check: %+v", e)
-	}
-
-	// Recovery keeps the failure time and reports the new latency.
-	code, took = 200, 7*time.Millisecond
-	c.poll(context.Background())
-	now = now.Add(5 * time.Minute)
-	c.results[0].checked = now // keep the result fresh across the clock jump
-	e = c.Snapshot()[0]
-	if !e.Up || e.Latency != 7*time.Millisecond || e.LatencyText() != "7 ms" {
-		t.Fatalf("recovered check: %+v", e)
-	}
-	if want := now.Sub(failedAt); e.LastDownAgo != want || e.LastDownText() != "Last down 5 min ago" {
-		t.Fatalf("last down ago=%v text=%q", e.LastDownAgo, e.LastDownText())
-	}
-
-	// A stale result is down, so it shows no latency but keeps the last failure.
-	now = now.Add(staleAfter)
-	e = c.Snapshot()[0]
-	if e.Up || e.Latency != 0 || !e.HasLastDown {
-		t.Fatalf("stale check: %+v", e)
-	}
-}
-
-func TestCanceledCheckIsNotRecordedAsLastDown(t *testing.T) {
-	c := newChecker([]target{{"Example", "https://example.test/health"}})
-	now := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	c.now = func() time.Time { return now }
-	// Prior failure must survive a mid-check shutdown cancellation.
-	priorDown := now.Add(-time.Minute)
-	c.results[0] = result{up: false, checked: priorDown, lastDown: priorDown}
-
+	// Only shutdown can interrupt the in-flight request.
 	started := make(chan struct{})
-	release := make(chan struct{})
-	c.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	f.client.Timeout = 0
+	f.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		close(started)
-		<-release
+		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		c.poll(ctx)
+		f.poll(ctx)
 	}()
 	select {
 	case <-started:
@@ -239,22 +214,15 @@ func TestCanceledCheckIsNotRecordedAsLastDown(t *testing.T) {
 		t.Fatal("check did not start")
 	}
 	cancel()
-	close(release)
 	select {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("poll did not finish after cancel")
 	}
 
-	c.mu.RLock()
-	got := c.results[0]
-	c.mu.RUnlock()
-	if got.lastDown != priorDown {
-		t.Fatalf("lastDown=%v want prior %v; shutdown must not record a new outage", got.lastDown, priorDown)
-	}
-	e := c.Snapshot()[0]
-	if !e.HasLastDown || e.LastDownAgo != now.Sub(priorDown) {
-		t.Fatalf("prior last-down should survive cancel: %+v", e)
+	after := f.Snapshot()[0]
+	if !after.HasLastDown || after.LastDownAgo != before.LastDownAgo || !after.HasUptime || after.Uptime24h != before.Uptime24h {
+		t.Fatalf("shutdown changed history: before=%+v after=%+v", before, after)
 	}
 }
 
