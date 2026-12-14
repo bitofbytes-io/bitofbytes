@@ -51,6 +51,16 @@ func TestRequestLogger(t *testing.T) {
 	}
 }
 
+func TestLoggingResponseWriterEarlyHintsIsInformational(t *testing.T) {
+	w := &loggingResponseWriter{ResponseWriter: httptest.NewRecorder()}
+	w.WriteHeader(http.StatusEarlyHints)
+	w.WriteHeader(http.StatusOK)
+
+	if got := w.Status(); got != http.StatusOK {
+		t.Errorf("status = %d, want %d", got, http.StatusOK)
+	}
+}
+
 func TestLoggingResponseWriterSwitchingProtocolsIsFinal(t *testing.T) {
 	w := &loggingResponseWriter{ResponseWriter: httptest.NewRecorder()}
 	w.WriteHeader(http.StatusSwitchingProtocols)
