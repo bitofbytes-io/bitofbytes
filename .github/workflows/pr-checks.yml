@@ -40,6 +40,8 @@ jobs:
           node-version: 26
       - name: Check static JavaScript syntax
         run: make js-check
+      - name: Run JavaScript tests
+        run: make js-test
 
   docker:
     runs-on: ubuntu-26.04

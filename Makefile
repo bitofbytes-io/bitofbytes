@@ -1,4 +1,4 @@
-.PHONY: configure-image run local build-github lint test check vuln js-check
+.PHONY: configure-image run local build-github lint test check vuln js-check js-test
 
 # Pinned to match the sibling repos (dined, noted); never @latest.
 GOVULNCHECK_VERSION ?= v1.7.0
@@ -46,19 +46,11 @@ test:
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
-# Syntax-checks every script under static/ (needs Node on PATH). `node --check`
-# catches syntax errors, and scripts/check-classic-script.js compiles each file as a
-# classic browser script (no top-level `return`, `import`, or `export`). `node --check`
-# accepts a top-level `return` as CommonJS, and `import`/`export` when it parses the
-# file as an ES module. Neither executes the script.
-# The static JavaScript ships as-is, so this is its only build-time gate.
-# A separate PR check step, like `make vuln`; not part of `make check`.
+# Parse each static/*.js file as a classic browser script (needs Node on PATH).
 js-check:
-	@set -e; for f in static/*.js; do \
-		echo "node --check $$f"; \
-		node --check "$$f"; \
-	done
 	node scripts/check-classic-script.js static/*.js
+
+js-test:
 	node --test scripts/nocturne.test.js
 
 # Mirrors the PR checks job (golangci-lint with govet and gofmt/goimports, race tests, build).
