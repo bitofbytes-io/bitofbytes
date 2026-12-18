@@ -6,7 +6,8 @@ on:
 # Keep verification in the same queue as the production push.
 concurrency:
   group: deploy-production
-  cancel-in-progress: false
+  # A rerun of an older commit must not displace a pending main release.
+  queue: max
 
 jobs:
   checks:
