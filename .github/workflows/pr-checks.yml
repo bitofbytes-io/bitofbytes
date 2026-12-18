@@ -60,8 +60,16 @@ jobs:
           push: false
           load: true
           tags: bob:ci
+          build-args: REVISION=${{ github.sha }}
           cache-from: type=gha,scope=bob-ci
           cache-to: type=gha,scope=bob-ci,mode=max
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install browser for smoke tests
+        run: |
+          npm ci --prefix scripts --ignore-scripts
+          scripts/node_modules/.bin/playwright-core install --only-shell chromium
       - name: Smoke test container
         run: |
           set -euo pipefail
@@ -92,3 +100,7 @@ jobs:
           for route in /health /healthz /status /projects /projects/bitofbytes /static/styles.css; do
             curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:${port}${route}" -o /dev/null
           done
+          test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$container")" = "$GITHUB_SHA"
+          docker exec "$container" wget -qO- http://127.0.0.1:9464/metrics > "$RUNNER_TEMP/metrics.txt"
+          grep -q '^go_goroutines ' "$RUNNER_TEMP/metrics.txt"
+          node scripts/browser-smoke.mjs "http://127.0.0.1:${port}" "$GITHUB_SHA"

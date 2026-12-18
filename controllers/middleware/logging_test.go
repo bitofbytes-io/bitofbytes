@@ -52,11 +52,12 @@ func TestRequestLogger(t *testing.T) {
 }
 
 func TestLoggingResponseWriterEarlyHintsIsInformational(t *testing.T) {
-	for _, final := range []int{http.StatusOK, http.StatusCreated} {
+	for _, final := range []int{http.StatusOK, http.StatusCreated, http.StatusInternalServerError} {
 		t.Run(http.StatusText(final), func(t *testing.T) {
 			w := &loggingResponseWriter{ResponseWriter: httptest.NewRecorder()}
 			w.WriteHeader(http.StatusEarlyHints)
 			w.WriteHeader(final)
+			w.WriteHeader(http.StatusInternalServerError)
 
 			if got := w.Status(); got != final {
 				t.Errorf("status = %d, want %d", got, final)

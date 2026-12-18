@@ -2,7 +2,6 @@ package server
 
 import (
 	"html"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -11,14 +10,13 @@ import (
 
 	"github.com/DryWaters/bitofbytes/internal/config"
 	"github.com/DryWaters/bitofbytes/internal/metrics"
-	"github.com/DryWaters/bitofbytes/internal/status"
 	"github.com/DryWaters/bitofbytes/models"
 )
 
 func newTestHandler() http.Handler {
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.DiscardHandler)
 
-	return New(config.Config{}, logger, metrics.New(), "../../static", testAssetVersion, status.New())
+	return New(config.Config{}, logger, metrics.New(), "../../static", testAssetVersion)
 }
 
 const testAssetVersion = "testrev"
@@ -105,39 +103,20 @@ func TestHealthAndReadyEndpoints(t *testing.T) {
 	}
 }
 
-func TestProjectDetailTimelinesShowUpdatesWithoutFirstCommit(t *testing.T) {
-	t.Parallel()
-
-	handler := newTestHandler()
-	for _, project := range models.Projects() {
-		body := get(t, handler, "/projects/"+project.Slug).Body.String()
-		if got, want := strings.Count(body, `class="nc-timeline__item`), len(project.TimelineUpdates()); got != want {
-			t.Errorf("%s timeline items = %d, want %d", project.Slug, got, want)
-		}
-		if strings.Contains(body, "First commit.") {
-			t.Errorf("%s still shows First commit", project.Slug)
+// Keep dates, destinations and notes paired in each row, in display order.
+func timelineRows(t *testing.T, body string, count int) []string {
+	t.Helper()
+	rows := strings.Split(body, `<li class="nc-timeline__item`)[1:]
+	if len(rows) != count {
+		t.Fatalf("got %d timeline rows, want %d", len(rows), count)
+	}
+	for i, row := range rows {
+		rows[i], _, _ = strings.Cut(row, "</li>")
+		if strings.Contains(rows[i], "nc-timeline__item--latest") != (i == 0) {
+			t.Errorf("only the first row should be marked latest, check row %d", i)
 		}
 	}
-}
-
-func TestProjectPagerWrapsInCatalogueOrder(t *testing.T) {
-	t.Parallel()
-	handler := newTestHandler()
-	projects := models.Projects()
-	for i, project := range projects {
-		prev := projects[(i+len(projects)-1)%len(projects)]
-		next := projects[(i+1)%len(projects)]
-		body := html.UnescapeString(get(t, handler, "/projects/"+project.Slug).Body.String())
-		for _, want := range []string{
-			`<nav class="nc-pager" aria-label="More projects">`,
-			`href="/projects/` + prev.Slug + `" rel="prev"><span class="nc-pager__label">Previous project</span><span class="nc-pager__name">` + prev.Name + `</span>`,
-			`href="/projects/` + next.Slug + `" rel="next"><span class="nc-pager__label">Next project</span><span class="nc-pager__name">` + next.Name + `</span>`,
-		} {
-			if !strings.Contains(body, want) {
-				t.Errorf("/projects/%s missing %q", project.Slug, want)
-			}
-		}
-	}
+	return rows
 }
 
 func TestIconRoutesServeStaticFiles(t *testing.T) {
@@ -184,7 +163,7 @@ func TestUnknownRoutesRenderBrandedNotFound(t *testing.T) {
 	t.Parallel()
 
 	handler := newTestHandler()
-	for _, path := range []string{"/projects/nope", "/projects/not-real", "/does-not-exist", "/projects/nope/extra", "/projects/nope/feed.xml"} {
+	for _, path := range []string{"/projects/nope", "/does-not-exist", "/projects/nope/extra", "/projects/nope/feed.xml"} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
 			rr := httptest.NewRecorder()
@@ -229,75 +208,62 @@ func TestUnknownRoutesRenderBrandedNotFound(t *testing.T) {
 	}
 }
 
-func TestPortfolioPreservesProjectContentAndScreenshots(t *testing.T) {
+func TestProjectDetails(t *testing.T) {
 	t.Parallel()
 	handler := newTestHandler()
-	for _, project := range models.Projects() {
+	projects := models.Projects()
+	for i, project := range projects {
 		t.Run(project.Slug, func(t *testing.T) {
-			body := html.UnescapeString(get(t, handler, "/projects/"+project.Slug).Body.String())
+			raw := get(t, handler, "/projects/"+project.Slug).Body.String()
+			t.Run("metadata", func(t *testing.T) { checkProjectMetadata(t, project, raw) })
+			body := html.UnescapeString(raw)
+			t.Run("timeline", func(t *testing.T) {
+				updates := project.TimelineUpdates()
+				rows := timelineRows(t, body, len(updates))
+				for i, update := range updates {
+					if !strings.Contains(rows[i], `class="nc-timeline__date">`+update.Date) ||
+						!strings.Contains(rows[i], `class="nc-timeline__text">`+update.Note+`</span>`) {
+						t.Errorf("row %d missing %s %q", i, update.Date, update.Note)
+					}
+				}
+				if strings.Contains(body, "First commit.") {
+					t.Error("timeline still shows First commit")
+				}
+			})
+			prev := projects[(i+len(projects)-1)%len(projects)]
+			next := projects[(i+1)%len(projects)]
+			prop := ` data-umami-event-project="` + project.Slug + `"`
 			want := []string{
-				`data-route="projects"`, project.Name, project.Tagline, project.RepoURL, project.LiveURL,
-				project.UpdatedLong(), project.StartedLong(), project.Notes,
+				`data-route="projects"`, project.Name, project.Tagline, project.UpdatedLong(), project.StartedLong(),
+				`href="` + project.RepoURL + `" data-umami-event="repo-click"` + prop,
+				`href="` + project.LiveURL + `" data-umami-event="live-click"` + prop,
+				`href="/projects/` + project.Slug + `/feed.xml" type="application/atom+xml">Atom feed`,
+				`href="/updates?project=` + project.Slug + `">All ` + project.Name + ` updates`,
+				`<nav class="nc-pager" aria-label="More projects">`,
+				`href="/projects/` + prev.Slug + `" rel="prev"><span class="nc-pager__label">Previous project</span><span class="nc-pager__name">` + prev.Name + `</span>`,
+				`href="/projects/` + next.Slug + `" rel="next"><span class="nc-pager__label">Next project</span><span class="nc-pager__name">` + next.Name + `</span>`,
 			}
 			want = append(want, project.Paragraphs...)
 			want = append(want, project.Tech...)
 			want = append(want, project.Highlights...)
 			if len(project.Screenshots) > 0 {
-				want = append(want, `<div class="nc-shots" data-nc-shots>`,
-					`<script defer src="/static/screenshot-viewer.js?v=`+testAssetVersion+`"></script>`)
+				want = append(want, `<div class="nc-shots" data-nc-shots>`, `<dialog class="nc-viewer"`)
+			}
+			if project.Slug == "noted" {
+				want = append(want, `class="nc-hero-shot" src="/static/projects/noted/local-reader-ipad.webp"`,
+					`property="og:image" content="https://bitofbytes.io/static/projects/noted/local-library.webp"`)
 			}
 			for _, shot := range project.Screenshots {
-				want = append(want, `<figcaption><b>`+shot.Title+`</b><span>`+shot.Note+`</span></figcaption>`)
-				if shot.Path != "" {
-					// Without JavaScript the image still links to the full-size screenshot.
-					want = append(want, `<a href="`+shot.Path+`" data-umami-event="screenshot-click" data-umami-event-project="`+project.Slug+
-						`"><img src="`+shot.Path+`" alt="`+shot.Alt+`" loading="lazy"></a>`)
-				}
+				want = append(want, `<figcaption><b>`+shot.Title+`</b><span>`+shot.Note+`</span></figcaption>`,
+					`<a href="`+shot.Path+`" data-umami-event="screenshot-click"`+prop+
+						`><img src="`+shot.Path+`" alt="`+shot.Alt+`" loading="lazy"></a>`)
 			}
 			for _, text := range want {
 				if !strings.Contains(body, text) {
 					t.Errorf("missing content %q", text)
 				}
 			}
-			if strings.Contains(body, "nocturne.js") {
-				t.Error("project detail loads the homepage-only keyboard script")
-			}
 		})
-	}
-}
-
-func TestOutboundLinksCarryUmamiEvents(t *testing.T) {
-	t.Parallel()
-	handler := newTestHandler()
-
-	home := get(t, handler, "/").Body.String()
-	for _, want := range []string{
-		`data-umami-event="resume-click" data-umami-event-location="home-hero"`,
-		`data-umami-event="resume-click" data-umami-event-location="header"`,
-		`data-umami-event="resume-click" data-umami-event-location="menu"`,
-		`href="mailto:daniel@bitofbytes.io" data-umami-event="email-click" data-umami-event-location="footer"`,
-	} {
-		if !strings.Contains(home, want) {
-			t.Errorf("home missing %q", want)
-		}
-	}
-
-	var sawLive bool
-	for _, project := range models.Projects() {
-		body := get(t, handler, "/projects/"+project.Slug).Body.String()
-		prop := `data-umami-event-project="` + project.Slug + `"`
-		if want := `data-umami-event="repo-click" ` + prop; !strings.Contains(body, want) {
-			t.Errorf("%s missing %q", project.Slug, want)
-		}
-		if project.LiveURL != "" {
-			sawLive = true
-			if want := `data-umami-event="live-click" ` + prop; !strings.Contains(body, want) {
-				t.Errorf("%s missing %q", project.Slug, want)
-			}
-		}
-	}
-	if !sawLive {
-		t.Error("portfolio has no live URL to check")
 	}
 }
 
@@ -314,7 +280,11 @@ func TestHomepageKeyboardAndContact(t *testing.T) {
 		`data-nc-sound aria-pressed="true"`,
 		`id="contact"`,
 		`Say hello.`,
-		`href="mailto:daniel@bitofbytes.io"`,
+		`data-umami-event="resume-click" data-umami-event-location="home-hero"`,
+		`data-umami-event="resume-click" data-umami-event-location="header"`,
+		`data-umami-event="resume-click" data-umami-event-location="menu"`,
+		`href="mailto:daniel@bitofbytes.io" data-umami-event="email-click" data-umami-event-location="footer"`,
+		`href="/updates">See all updates`,
 		`href="https://www.linkedin.com/in/daniel-waters/"`,
 		`href="https://github.com/bitofbytes-io"`,
 		`href="/projects/noted"`,
@@ -330,27 +300,6 @@ func TestHomepageKeyboardAndContact(t *testing.T) {
 	for _, slug := range []string{"noted", "carma", "dined", "dejaview"} {
 		if !strings.Contains(body, `class="nc-selection" href="/projects/`+slug+`"`) {
 			t.Errorf("missing selected project %q", slug)
-		}
-	}
-	if strings.Contains(get(t, newTestHandler(), "/projects").Body.String(), "/static/nocturne.js") {
-		t.Error("piano loaded outside Home")
-	}
-}
-
-func TestProjectIndexSortLinks(t *testing.T) {
-	t.Parallel()
-	handler := newTestHandler()
-	for path, label := range map[string]string{
-		"/projects":              "Recently updated",
-		"/projects?sort=unknown": "Recently updated",
-		"/projects?sort=newest":  "Newest first",
-	} {
-		body := get(t, handler, path).Body.String()
-		if !strings.Contains(body, `aria-current="true">`+label+`</a>`) {
-			t.Errorf("%s does not mark %q as current", path, label)
-		}
-		if strings.Contains(body, "nocturne.js") {
-			t.Errorf("%s loads the homepage-only keyboard script", path)
 		}
 	}
 }

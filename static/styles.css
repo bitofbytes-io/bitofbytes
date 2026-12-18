@@ -1,7 +1,7 @@
 /* Nocturne: the bitofbytes design system (docs/design/nocturne).
    This is the single source of the tokens and component styles; the design
    system's component previews load it directly. docs/design/nocturne/tokens.json
-   documents the token values and must match the light scheme below.
+   documents the token values and must match both schemes below.
    This file is served as written; there is no build step. */
 
 @font-face { font-family: "Instrument Serif"; src: url(fonts/instrument-serif.woff2) format("woff2"); font-display: swap; }
@@ -116,6 +116,7 @@ body { margin: 0; min-width: 320px; }
   .nc-heading--project { font-size: clamp(68px, 9.6vw, 150px); line-height: .96; }
   .nc-hero-shot { width: 100%; height: min(41vw, 580px); object-fit: contain; filter: drop-shadow(var(--shadow-lift)); }
   .nc-detail-body { padding-top: var(--space-7); border-top: 1px solid var(--line); }
+  /* Status and the full-width updates timeline share a three-column layout. */
   .nc-status { padding-bottom: var(--space-10); }
   .nc-status__row, .nc-timeline__entry { display: grid; grid-template-columns: 24% 15% 1fr; align-items: center; gap: 2%; padding-block: 28px; border-top: 1px solid var(--line); }
   .nc-status dt, .nc-timeline__name { font: 400 clamp(34px, 3.3vw, 50px)/1.1 var(--font-display); }
@@ -144,7 +145,6 @@ body { margin: 0; min-width: 320px; }
   }
   @media (max-width: 640px) {
     .nc-page .nc-nav { display: none; }
-    .nc-page .nc-menu { display: block; }
     .nc-page .nc-header { min-height: 76px; padding-block: 12px; }
     .nc-row::before { position: static; grid-column: 1 / -1; }
     .nc-sort { font-size: 14px; gap: 0 16px; }
@@ -154,11 +154,10 @@ body { margin: 0; min-width: 320px; }
 
   .nc-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   .nc-em { font-style: italic; color: var(--accent); }
-  .nc-prose-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .nc-prose-link, .nc-empty a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
   .nc-eyebrow { margin: 0; font-family: var(--font-mono); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-subtle); }
   .nc-eyebrow--accent { color: var(--accent); display: inline-flex; align-items: center; gap: 10px; }
-  .nc-label { font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
   .nc-heading { letter-spacing: -.026em; margin: 0; font-family: var(--font-display); font-weight: 400; color: var(--ink); text-wrap: balance; }
   .nc-heading--page { font-size: clamp(78px, 8.5vw, 124px); line-height: 1; overflow-wrap: anywhere; letter-spacing: -0.02em; }
   .nc-heading--section { font-size: clamp(40px, 4vw, 62px); line-height: 1.05; }
@@ -202,7 +201,7 @@ body { margin: 0; min-width: 320px; }
   .nc-featured__name { font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: 1.2; color: var(--ink); }
   .nc-featured__date { font-family: var(--font-mono); font-size: 13px; color: var(--ink-subtle); white-space: nowrap; }
   .nc-featured__tagline { font-family: var(--font-display); font-style: italic; font-size: 20px; line-height: 1.4; color: var(--ink-soft); }
-  .nc-featured__note { font-size: 15px; line-height: 1.5; color: var(--ink-muted); }
+  .nc-featured__note, .nc-ledger__note { font-size: 15px; line-height: 1.5; color: var(--ink-muted); }
   .nc-featured:hover .nc-featured__name { color: var(--accent); }
 
   .nc-ledger { display: flex; flex-direction: column; }
@@ -211,7 +210,6 @@ body { margin: 0; min-width: 320px; }
   .nc-ledger__date { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; color: var(--ink-subtle); white-space: nowrap; }
   .nc-ledger__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .nc-ledger__name { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--accent); }
-  .nc-ledger__note { font-size: 15px; line-height: 1.5; color: var(--ink-muted); }
   .nc-ledger__row:hover .nc-ledger__name { text-decoration: underline; text-underline-offset: 3px; }
   .nc-ledger__all { align-self: flex-start; padding-top: var(--space-2); }
 
@@ -237,7 +235,6 @@ body { margin: 0; min-width: 320px; }
   .nc-filter__text b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
   .nc-filter__clear { display: inline-flex; align-items: center; min-height: var(--control-height-sm); font: 500 14px var(--font-sans); color: var(--accent); }
   .nc-empty { margin: 0; overflow-wrap: anywhere; padding-block: var(--space-6); border-top: 1px solid var(--line); font-size: 17px; line-height: 1.6; color: var(--ink-soft); }
-  .nc-empty a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
   .nc-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--surface-accent); font-family: var(--font-sans); font-size: 12px; font-weight: 500; color: var(--accent); white-space: nowrap; }
   .nc-badge::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); }
   .nc-meta { margin: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -270,7 +267,6 @@ body { margin: 0; min-width: 320px; }
   .nc-timeline__date b { font-weight: 400; color: var(--accent); }
   .nc-timeline__text { font-size: 16px; line-height: 1.5; color: var(--ink); }
   .nc-timeline__more { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-muted); }
-  /* the /updates page: a full-width timeline whose items link to their project */
 
   .nc-highlights { counter-reset: highlight; margin: 0; padding: 0; list-style: none; }
   .nc-highlights li { counter-increment: highlight; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); font-size: 17px; line-height: 1.6; color: var(--ink-soft); }
@@ -283,8 +279,7 @@ body { margin: 0; min-width: 320px; }
   .nc-shot img { width: 100%; aspect-ratio: 548 / 520; object-fit: cover; object-position: top; border-radius: var(--radius-lg); border: 1px solid var(--line-image); display: block; box-sizing: border-box; }
   .nc-shot figcaption { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
   .nc-shot figcaption b { font-weight: 600; color: var(--ink); }
-  .nc-shot figcaption span { text-align: right; }
-  .nc-shot figcaption span { color: var(--ink-subtle); }
+  .nc-shot figcaption span { text-align: right; color: var(--ink-subtle); }
 
   /* ---------- page layouts (Home, Projects, Project detail) ---------- */
   .nc-intro { margin: 0; max-width: 560px; font-size: 19px; line-height: 1.6; color: var(--ink-soft); }
@@ -296,7 +291,6 @@ body { margin: 0; min-width: 320px; }
   .nc-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-8); padding-block: var(--space-10) var(--space-7); }
   .nc-page-head__titles { display: flex; flex-direction: column; gap: 20px; }
   .nc-projects { padding-bottom: var(--space-11); }
-  /* Project status is a plain, flat list: availability is conveyed by words. */
 
   .nc-updates { padding-block: var(--space-3) var(--space-11); }
 
@@ -322,7 +316,6 @@ body { margin: 0; min-width: 320px; }
   .nc-pager__name { font-family: var(--font-display); font-size: 28px; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
   .nc-pager__link:hover .nc-pager__name { color: var(--accent); }
   .nc-shot a { display: block; }
-  .nc-shot__pending { display: flex; align-items: center; justify-content: center; aspect-ratio: 548 / 520; border: 1px dashed var(--line-control); border-radius: var(--radius-lg); color: var(--ink-subtle); }
   .nc-viewer { box-sizing: border-box; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: var(--space-5) var(--space-6); border: 0; background: rgb(10 18 36 / 0.96); color: var(--ink); }
   .nc-viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-4); }
   .nc-viewer::backdrop { background: rgb(5 9 20 / 0.8); }
@@ -330,6 +323,7 @@ body { margin: 0; min-width: 320px; }
   .nc-viewer__stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); min-height: 0; }
   .nc-viewer__img { grid-column: 2; justify-self: center; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius-lg); border: 1px solid var(--line-image); background: var(--surface); box-sizing: border-box; }
   .nc-viewer__btn { display: inline-flex; align-items: center; justify-content: center; width: var(--control-height-sm); height: var(--control-height-sm); padding: 0; border: 1px solid var(--line-control); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .nc-viewer__btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .nc-viewer__btn:hover { background: var(--bg-band); }
   .nc-viewer__btn[hidden] { display: none; }
   .nc-viewer__prev { grid-column: 1; grid-row: 1; }
@@ -409,7 +403,7 @@ body { margin: 0; min-width: 320px; }
     .nc-shot figcaption span { text-align: left; }
     .nc-pager { gap: var(--space-4); padding-block: var(--space-5) 56px; }
     .nc-pager__name { font-size: 22px; }
-      .nc-menu { display: block; }
+    .nc-menu { display: block; }
     .nc-heading--page { font-size: 56px; }
     .nc-heading--section { font-size: 40px; }
     .nc-heading--sub { font-size: 32px; }

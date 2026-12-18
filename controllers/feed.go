@@ -44,32 +44,32 @@ type atomEntry struct {
 
 // Feed serves feed.xml: every project update as an Atom entry, newest first.
 // The updates only change with a deploy, so readers may cache it for an hour.
-func (p Portfolio) Feed(w http.ResponseWriter, r *http.Request) {
+func (p *Portfolio) Feed(w http.ResponseWriter, r *http.Request) {
 	writeFeed(w, "/feed.xml", atomFeed{
 		ID:       views.SiteURL + "/updates",
 		Title:    "BitOfBytes project updates",
 		Subtitle: "Every update to Daniel Waters's side projects, newest first.",
-	}, p.Updates)
+	}, p.updates)
 }
 
 // ProjectFeed serves /projects/{slug}/feed.xml: the Atom feed of one project's
 // updates. An unknown slug is the branded 404 page.
-func (p Portfolio) ProjectFeed(w http.ResponseWriter, r *http.Request) {
-	project, ok := p.findProject(r.PathValue("slug"))
-	if !ok {
+func (p *Portfolio) ProjectFeed(w http.ResponseWriter, r *http.Request) {
+	i := p.projectIndex(r.PathValue("slug"))
+	if i < 0 {
 		p.NotFound(w, r)
 		return
 	}
-	writeFeed(w, ProjectFeedPath(project.Slug), atomFeed{
-		ID:       views.SiteURL + "/projects/" + project.Slug,
+	project := p.projects[i]
+	writeFeed(w, projectFeedPath(project.Slug), atomFeed{
+		ID:       views.SiteURL + projectPath(project.Slug),
 		Title:    project.Name + " updates | " + siteName,
 		Subtitle: "Every update to " + project.Name + ", newest first.",
-	}, project.Updates())
+	}, p.byProject[project.Slug])
 }
 
-// ProjectFeedPath is the path of a project's Atom feed.
-func ProjectFeedPath(slug string) string {
-	return "/projects/" + slug + "/feed.xml"
+func projectFeedPath(slug string) string {
+	return projectPath(slug) + "/feed.xml"
 }
 
 // writeFeed writes a newest-first list of updates as Atom.
@@ -90,7 +90,7 @@ func writeFeed(w http.ResponseWriter, path string, feed atomFeed, updates []mode
 			ID:      update.ID(),
 			Title:   update.Name + " update",
 			Updated: update.Date.Format(time.RFC3339),
-			Link:    atomLink{Rel: "alternate", Type: "text/html", Href: views.SiteURL + "/projects/" + update.Slug},
+			Link:    atomLink{Rel: "alternate", Type: "text/html", Href: views.SiteURL + projectPath(update.Slug)},
 			Summary: update.Note,
 		})
 	}
@@ -108,25 +108,22 @@ func writeFeed(w http.ResponseWriter, path string, feed atomFeed, updates []mode
 
 // UpdatesIndex serves /updates. ?project=<slug> narrows it to one project's
 // updates; an unknown slug is ignored, so a stale link still shows the list.
-func (p Portfolio) UpdatesIndex(w http.ResponseWriter, r *http.Request) {
+func (p *Portfolio) UpdatesIndex(w http.ResponseWriter, r *http.Request) {
 	data := UpdatesIndexData{
 		Meta:     updatesMeta(),
-		Updates:  p.Updates,
-		Total:    len(p.Updates),
+		Updates:  p.updates,
+		Total:    len(p.updates),
 		FeedHref: "/feed.xml",
+		Filters:  p.filters,
 	}
 	slug := r.URL.Query().Get("project")
-	for _, project := range p.Projects {
-		updates := project.Updates()
-		if len(updates) > 0 {
-			data.Filters = append(data.Filters, UpdateFilter{Slug: project.Slug, Name: project.Name})
-		}
-		if project.Slug == slug {
-			data.Project = slug
-			data.ProjectName = project.Name
-			data.Updates = updates
-			data.FeedHref = ProjectFeedPath(slug)
+	for i, filter := range p.filters {
+		if filter.Slug == slug {
+			data.Project = &p.filters[i]
+			data.Updates = p.byProject[slug]
+			data.FeedHref = projectFeedPath(slug)
+			break
 		}
 	}
-	p.Templates.UpdatesIndex.Execute(w, r, data)
+	p.templates.UpdatesIndex.Execute(w, r, data)
 }

@@ -14,7 +14,6 @@ import (
 	"github.com/DryWaters/bitofbytes/internal/config"
 	"github.com/DryWaters/bitofbytes/internal/metrics"
 	"github.com/DryWaters/bitofbytes/internal/server"
-	"github.com/DryWaters/bitofbytes/internal/status"
 )
 
 var (
@@ -52,8 +51,7 @@ func run(cfg config.Config, logger *slog.Logger) error {
 	defer stop()
 
 	m := metrics.New()
-	projectStatus := status.New()
-	site := server.New(cfg, logger, m, "static", assetVersion(), projectStatus)
+	site := server.New(cfg, logger, m, "static", assetVersion())
 
 	// Bind first so an address clash only disables metrics.
 	ln, err := net.Listen("tcp", cfg.ServerAddr)
@@ -62,7 +60,7 @@ func run(cfg config.Config, logger *slog.Logger) error {
 	}
 
 	var background sync.WaitGroup
-	background.Go(func() { projectStatus.Run(ctx) })
+	background.Go(func() { site.Status.Run(ctx) })
 	background.Go(func() { serveMetrics(ctx, cfg.MetricsAddr, m, logger) })
 
 	logger.Info("Starting the server", "address", cfg.ServerAddr, "version", version, "revision", revision)

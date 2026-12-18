@@ -5,14 +5,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/DryWaters/bitofbytes/models"
 	"github.com/DryWaters/bitofbytes/views"
 )
 
-const (
-	sitemapNamespace  = "http://www.sitemaps.org/schemas/sitemap/0.9"
-	sitemapDateLayout = "2006-01-02"
-)
+const sitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+
+func projectPath(slug string) string { return "/projects/" + slug }
 
 type sitemapURLSet struct {
 	XMLName xml.Name     `xml:"urlset"`
@@ -30,8 +28,8 @@ type sitemapURL struct {
 // is its last update and the project index and updates page take the newest
 // one. The home page has no lastmod: it shows content that carries no date, so
 // any date would be a guess.
-func (p Portfolio) Sitemap(w http.ResponseWriter, r *http.Request) {
-	projects := models.SortByLastUpdate(p.Projects)
+func (p *Portfolio) Sitemap(w http.ResponseWriter, r *http.Request) {
+	projects := p.byUpdate
 	var newest time.Time
 	if len(projects) > 0 {
 		newest = projects[0].UpdatedOn()
@@ -45,10 +43,10 @@ func (p Portfolio) Sitemap(w http.ResponseWriter, r *http.Request) {
 		sitemapEntry("/status", time.Time{}),
 	)
 	for _, project := range projects {
-		set.URLs = append(set.URLs, sitemapEntry("/projects/"+project.Slug, project.UpdatedOn()))
+		set.URLs = append(set.URLs, sitemapEntry(projectPath(project.Slug), project.UpdatedOn()))
 	}
 	for _, project := range projects {
-		set.URLs = append(set.URLs, sitemapEntry(ProjectFeedPath(project.Slug), project.UpdatedOn()))
+		set.URLs = append(set.URLs, sitemapEntry(projectFeedPath(project.Slug), project.UpdatedOn()))
 	}
 
 	body, err := xml.MarshalIndent(set, "", "  ")
@@ -64,7 +62,7 @@ func (p Portfolio) Sitemap(w http.ResponseWriter, r *http.Request) {
 func sitemapEntry(path string, lastMod time.Time) sitemapURL {
 	entry := sitemapURL{Loc: views.SiteURL + path}
 	if !lastMod.IsZero() {
-		entry.LastMod = lastMod.Format(sitemapDateLayout)
+		entry.LastMod = lastMod.Format(time.DateOnly)
 	}
 	return entry
 }

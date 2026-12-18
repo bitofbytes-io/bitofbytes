@@ -63,7 +63,13 @@ For production, terminate TLS at a reverse proxy, and set `CSRF_SECURE=true`.
 | `http_request_duration_seconds` | `method`, `route`, `status` | Latency histogram with the same labels |
 | `go_*`, `process_*` | | Go runtime and process collectors |
 
-`route` is the matched `http.ServeMux` pattern without its method (for example `/projects/{slug}`, `/static/`, or `/{$}` for the home page), and `unmatched` for 404s and 405s, so raw paths and query strings never become label values. `method` is the standard HTTP method, or `OTHER` for any extension method. BitOfBytes has no database, logins, OAuth, uploads, or background jobs, so it exports no DB pool or domain counters.
+`route` uses the matched `http.ServeMux` pattern without its method. A missing project or static asset keeps the `/projects/{slug}` or `/static/` label even on a 404. The catch-all and requests without a matching pattern, including 405s, use `unmatched`. The home route uses `/{$}`. Raw paths and query strings stay out of the labels. Extension methods use `OTHER`.
+
+### Project status
+
+At startup and once a minute, the status checker polls each project's public `HealthURL`, up to four at a time. The `/status` page reads the latest in-memory snapshot. A project outage does not affect the portfolio's readiness. Checks that time out after five seconds count as failures. Shutting down cancels outstanding checks and preserves the last completed result.
+
+Uptime reports the share of successful checks in the last 24 hours. It shows “Uptime collecting” until the checker has ten samples. A restart clears the samples and the last known failure.
 
 ## Development
 
@@ -101,19 +107,27 @@ CI also scans for reachable vulnerabilities with a pinned `govulncheck` (`GOVULN
 
 `make js-check` parses every `static/*.js` file as a classic browser script without running it. This catches syntax errors, including top-level `return`, `import`, and `export` statements. Run the Nocturne tests with `make js-test`. Both targets need Node on `PATH`. CI uses Node 26.
 
-Portfolio content is maintained in `models/project.go`; templates and static assets live under `templates/` and `static/`.
+The Docker CI job also runs Chromium against the built image. With the site running locally, run these commands from the repo root. The browser driver is a test-only dependency under `scripts/`.
+
+```bash
+npm ci --prefix scripts --ignore-scripts
+scripts/node_modules/.bin/playwright-core install --only-shell chromium
+node scripts/browser-smoke.mjs http://127.0.0.1:3000
+```
+
+Maintain portfolio content in `models/project.go`. Published projects need HTTPS repository, live site and health URLs. Projects can omit screenshots. Each supplied screenshot must reference an existing WebP under `static/projects/<slug>/`. Templates live under `templates/` and static assets under `static/`.
 
 ### SEO metadata
 
-Each page renders its own title, description, canonical URL, Open Graph and Twitter tags, and a JSON-LD block from `views.Meta`, which the page data in `controllers/portfolio.go` embeds. Project pages take their metadata from `models.Project`. `/robots.txt` is `static/robots.txt`, and `/sitemap.xml` is generated from `models.Projects()` with each project's last update as `<lastmod>`. The canonical host is hardcoded to `https://bitofbytes.io` (`views.SiteURL`); no configuration is needed.
+Each page renders its own title, description, canonical URL, Open Graph and Twitter tags, and optional JSON-LD from `views.Meta`, which the page data in `controllers/portfolio.go` embeds. Project pages take their metadata from `models.Project`. `/robots.txt` is `static/robots.txt`, and `/sitemap.xml` is generated from `models.Projects()` with each project's last update as `<lastmod>`. The canonical host is hardcoded to `https://bitofbytes.io` (`views.SiteURL`); no configuration is needed.
 
 ### Updates and Atom feed
 
-Each project's `LastUpdate`/`Notes` and `PreviousUpdates` form a dated changelog. `models.AllUpdates()` flattens them across projects, newest first, and two routes render it:
+Each project's `LastUpdate`/`Notes` and `PreviousUpdates` form a dated changelog. The server calls `models.UpdatesOf(projects)` once at startup. The HTML changelog and Atom feeds share these entries in newest-first order.
 
 - `/updates` is the HTML changelog, linked from "See all updates" on the home page.
 - `/feed.xml` is the same list as an Atom feed (`application/atom+xml`, cached for an hour). Each entry's ID is `tag:bitofbytes.io,<YYYY-MM-DD>:<slug>`, so keep at most one update per project per day. Every page advertises it with `<link rel="alternate">` and a footer "Subscribe" link.
-- `/projects/{slug}/feed.xml` is the same feed for one project (built with `Project.Updates()`, which reuses `updatesOf`); an unknown slug is the 404 page. `/updates?project=<slug>` filters the HTML changelog the same way and shows a chip per project (an unknown slug is ignored). Each project page links both. All per-project feeds are listed in `/sitemap.xml`.
+- `/projects/{slug}/feed.xml` lists entries for one project. An unknown slug returns the 404 page. `/updates?project=<slug>` filters the HTML changelog the same way and shows a chip per project (an unknown slug is ignored). Each project page links both. All per-project feeds are listed in `/sitemap.xml`.
 
 Adding an update in `models/project.go` updates both on the next deploy; there is no configuration.
 

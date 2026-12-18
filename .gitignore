@@ -32,3 +32,5 @@ tmp/
 output/
 .playwright-mcp/
 /bitofbytes-*.png
+
+/scripts/node_modules/

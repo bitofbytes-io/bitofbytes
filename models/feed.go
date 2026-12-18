@@ -15,7 +15,7 @@ type FeedEntry struct {
 
 // ID is the entry's stable Atom ID, "tag:bitofbytes.io,2026-10-15:carma".
 func (e FeedEntry) ID() string {
-	return "tag:bitofbytes.io," + e.Date.Format(firstCommitLayout) + ":" + e.Slug
+	return "tag:bitofbytes.io," + e.Date.Format(time.DateOnly) + ":" + e.Slug
 }
 
 // DateLong is the date as "Sep 6, 2026".
@@ -28,20 +28,10 @@ func (e FeedEntry) Within(now time.Time, d time.Duration) bool {
 	return within(e.Date, now, d)
 }
 
-// AllUpdates is every project's latest and previous updates, newest first.
-func AllUpdates() []FeedEntry {
-	return updatesOf(Projects())
-}
-
-// Updates is the project's latest and previous updates, newest first.
-func (p Project) Updates() []FeedEntry {
-	return updatesOf([]Project{p})
-}
-
-// updatesOf flattens the updates of projects, newest first. Updates on the
+// UpdatesOf flattens the updates of projects, newest first. Updates on the
 // same day keep the order of projects. An update whose date cannot be parsed
 // is left out, since it has no place on a timeline.
-func updatesOf(projects []Project) []FeedEntry {
+func UpdatesOf(projects []Project) []FeedEntry {
 	var entries []FeedEntry
 	add := func(project Project, date, note string) {
 		t, err := time.Parse(lastUpdateLayout, date)

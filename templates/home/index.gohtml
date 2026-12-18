@@ -57,20 +57,21 @@
 
     <section class="nc-wrap nc-section" aria-labelledby="latest-title">
         <div class="nc-section__titles">
-            <p class="nc-eyebrow">Changelog{{ if .RecentCount }} · {{ .RecentLabel }} in the last 30 days{{ end }}</p>
+            <p class="nc-eyebrow">Changelog{{ with .RecentLabel }} · {{ . }} in the last 30 days{{ end }}</p>
             <h2 class="nc-heading nc-heading--section" id="latest-title">Latest <span class="nc-em">updates.</span></h2>
         </div>
         <div class="nc-latest">
-            {{ if .HasFeatured }}{{ with .Featured }}
+            {{ with .Featured }}
             <a class="nc-featured" href="/projects/{{ .Slug }}">
-                <img class="nc-featured__shot" src="{{ .Thumbnail.Path }}" alt="{{ .Thumbnail.Alt }}" width="520" height="390" loading="lazy">
+                {{ $thumb := .Thumbnail }}
+                <img class="nc-featured__shot" src="{{ $thumb.Path }}" alt="{{ $thumb.Alt }}" width="520" height="390" loading="lazy">
                 <span class="nc-featured__meta">
                     <span class="nc-featured__head"><span class="nc-featured__name">{{ .Name }}</span><span class="nc-featured__date">{{ .UpdatedShort }}</span></span>
                     <span class="nc-featured__tagline">{{ .Tagline }}</span>
                     <span class="nc-featured__note">{{ .Notes }}</span>
                 </span>
             </a>
-            {{ end }}{{ end }}
+            {{ end }}
             <div class="nc-ledger">
                 {{ range .Updates }}
                 <a class="nc-ledger__row" href="/projects/{{ .Slug }}">

@@ -133,3 +133,19 @@ func TestProjectHeroImage(t *testing.T) {
 		t.Error("project without screenshots should have no hero image")
 	}
 }
+
+func TestByFirstCommitNewestFirstKeepsSameDayOrder(t *testing.T) {
+	t.Parallel()
+	input := []Project{
+		{Slug: "older", FirstCommitDate: "2026-01-01"},
+		{Slug: "first", FirstCommitDate: "2026-02-01"},
+		{Slug: "second", FirstCommitDate: "2026-02-01"},
+	}
+	sorted := ByFirstCommit(input)
+	if sorted[0].Slug != "first" || sorted[1].Slug != "second" || sorted[2].Slug != "older" {
+		t.Errorf("unexpected order: %v", sorted)
+	}
+	if input[0].Slug != "older" {
+		t.Error("sorting changed the input")
+	}
+}

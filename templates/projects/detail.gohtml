@@ -3,7 +3,8 @@
     <article>
         <nav class="nc-breadcrumb nc-detail-crumb" aria-label="Breadcrumb"><a href="/projects">Projects</a><span aria-hidden="true">/</span><span aria-current="page">{{ .Project.Name }}</span></nav>
 
-        <header class="nc-detail-hero{{ if not .Project.HeroImage.Path }} nc-detail-hero--solo{{ end }}">
+        {{ $hero := .Project.HeroImage }}
+        <header class="nc-detail-hero{{ if not $hero.Path }} nc-detail-hero--solo{{ end }}">
             <div class="nc-detail-hero__intro">
                 {{ if eq .Project.Hobby "piano" }}
                 <p class="nc-eyebrow nc-eyebrow--accent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="1.5"></rect><line x1="7.5" y1="12" x2="7.5" y2="19"></line><line x1="12" y1="12" x2="12" y2="19"></line><line x1="16.5" y1="12" x2="16.5" y2="19"></line></svg>Built for the piano bench</p>
@@ -18,10 +19,8 @@
                     {{ if .Project.LiveURL }}
                     <a class="nc-btn nc-btn--primary" href="{{ .Project.LiveURL }}" data-umami-event="live-click" data-umami-event-project="{{ .Project.Slug }}">Open live site
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
-                    <a class="nc-btn nc-btn--secondary" href="{{ .Project.RepoURL }}" data-umami-event="repo-click" data-umami-event-project="{{ .Project.Slug }}">View on GitHub</a>
-                    {{ else }}
-                    <a class="nc-btn nc-btn--primary" href="{{ .Project.RepoURL }}" data-umami-event="repo-click" data-umami-event-project="{{ .Project.Slug }}">View on GitHub</a>
                     {{ end }}
+                    <a class="nc-btn nc-btn--{{ if .Project.LiveURL }}secondary{{ else }}primary{{ end }}" href="{{ .Project.RepoURL }}" data-umami-event="repo-click" data-umami-event-project="{{ .Project.Slug }}">View on GitHub</a>
                 </div>
                 <dl class="nc-meta nc-meta--row">
                     <div><dt>Started</dt><dd>{{ .Project.StartedLong }}</dd></div>
@@ -29,9 +28,9 @@
                     <div><dt>Stack</dt><dd>{{ .Project.StackSummary }}</dd></div>
                 </dl>
             </div>
-            {{ with .Project.HeroImage }}{{ if .Path }}
-            <img class="nc-hero-shot" src="{{ .Path }}" alt="{{ .Alt }}">
-            {{ end }}{{ end }}
+            {{ if $hero.Path }}
+            <img class="nc-hero-shot" src="{{ $hero.Path }}" alt="{{ $hero.Alt }}">
+            {{ end }}
         </header>
 
         <div class="nc-detail-body">
@@ -72,19 +71,17 @@
             <div class="nc-shots" data-nc-shots>
                 {{ range .Project.Screenshots }}
                 <figure class="nc-shot">
-                    {{ if .Path }}
                     <a href="{{ .Path }}" data-umami-event="screenshot-click" data-umami-event-project="{{ $.Project.Slug }}"><img src="{{ .Path }}" alt="{{ .Alt }}" loading="lazy"></a>
-                    {{ else }}
-                    <div class="nc-shot__pending">Capture pending</div>
-                    {{ end }}
                     <figcaption><b>{{ .Title }}</b><span>{{ .Note }}</span></figcaption>
                 </figure>
                 {{ end }}
             </div>
         </section>
+        {{ template "viewer" }}
+        <script defer src="/static/screenshot-viewer.js{{ with assetVersion }}?v={{ . }}{{ end }}"></script>
         {{ end }}
 
-        {{ if .HasNeighbors }}
+        {{ if .Prev }}
         <nav class="nc-pager" aria-label="More projects">
             <a class="nc-pager__link" href="/projects/{{ .Prev.Slug }}" rel="prev"><span class="nc-pager__label">Previous project</span><span class="nc-pager__name">{{ .Prev.Name }}</span></a>
             <a class="nc-pager__link nc-pager__link--next" href="/projects/{{ .Next.Slug }}" rel="next"><span class="nc-pager__label">Next project</span><span class="nc-pager__name">{{ .Next.Name }}</span></a>
@@ -93,3 +90,25 @@
     </article>
 </main>
 {{ template "footer" }}
+
+{{ define "viewer" }}
+<dialog class="nc-viewer" aria-label="Screenshot viewer" hidden>
+    <button type="button" class="nc-viewer__btn nc-viewer__close" aria-label="Close" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="nc-viewer__stage">
+        <button type="button" class="nc-viewer__btn nc-viewer__prev" aria-label="Previous screenshot">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <img class="nc-viewer__img" alt="">
+        <button type="button" class="nc-viewer__btn nc-viewer__next" aria-label="Next screenshot">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+    </div>
+    <p class="nc-viewer__caption">
+        <b class="nc-viewer__title"></b>
+        <span class="nc-viewer__note"></span>
+        <span class="nc-viewer__count" aria-live="polite"></span>
+    </p>
+</dialog>
+{{ end }}

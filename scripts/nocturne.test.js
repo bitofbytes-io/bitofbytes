@@ -1,5 +1,5 @@
 // Run the shipped classic script with controllable sample loading and inputs.
-// No browser or audio device is required in CI.
+// These timing tests need no browser or audio device.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -11,6 +11,7 @@ const script = new vm.Script(fs.readFileSync('static/nocturne.js', 'utf8'))
 function instrument() {
   const events = {}
   const record = (name, listener) => { events[name] = listener }
+  let elapsed = 0
   const audio = []
   const sample = Promise.withResolvers()
   class AudioContext {
@@ -61,7 +62,7 @@ function instrument() {
   script.runInNewContext({
     document, window: { AudioContext, addEventListener: record }, AudioContext,
     matchMedia: () => ({ matches: false }), clearTimeout,
-    performance: { now: () => 0 },
+    performance: { now: () => elapsed },
     fetch: async () => ({ arrayBuffer() {} }),
   })
   const pointer = { pointerId: 1, button: 0, target: note, preventDefault() {} }
@@ -73,7 +74,8 @@ function instrument() {
     cancel: () => events.pointercancel(pointer),
     press: () => events.keydown(key),
     release: () => events.keyup(key),
-    async load() {
+    async load(delay = 0) {
+      elapsed += delay
       sample.resolve({ numberOfChannels: 0, sampleRate: 44100 })
       await nextTurn()
     },
@@ -109,5 +111,14 @@ test('a brief intentional tap still plays its attack after decoding', async () =
   piano.up()
   await piano.load()
   assert.deepEqual(piano.audio, ['start', 'stop'])
+  assert.equal(piano.lit.size, 0)
+})
+
+test('a released tap does not start when decoding finishes too late', async () => {
+  const piano = instrument()
+  piano.down()
+  piano.up()
+  await piano.load(351)
+  assert.deepEqual(piano.audio, [])
   assert.equal(piano.lit.size, 0)
 })

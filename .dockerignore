@@ -3,3 +3,7 @@
 .env
 tmp/
 output/
+bob
+docs/
+scripts/
+**/*_test.go

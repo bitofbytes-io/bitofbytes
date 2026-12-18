@@ -1,24 +1,24 @@
-document.addEventListener("pointerdown", function (event) {
-  document.querySelectorAll(".nav-menu[open]").forEach(function (menu) {
-    if (!menu.contains(event.target)) {
-      menu.removeAttribute("open");
-    }
-  });
-});
+;(() => {
+  const menu = document.querySelector('.nav-menu')
+  if (!menu) return
 
-document.addEventListener("keydown", function (event) {
-  if (event.key === "Escape") {
-    document.querySelectorAll(".nav-menu[open]").forEach(function (menu) {
-      menu.removeAttribute("open");
-      const summary = menu.querySelector("summary");
-      if (summary) {
-        summary.focus();
-      }
-    });
+  function close(restoreFocus = false) {
+    if (!menu.open) return
+    menu.open = false
+    if (restoreFocus) menu.querySelector('summary').focus()
   }
-});
 
-document.addEventListener("click", function (event) {
-  const menu = event.target.closest(".nav-menu[open] a");
-  if (menu) menu.closest("details").open = false;
-});
+  document.addEventListener('pointerdown', event => {
+    if (!menu.contains(event.target)) close()
+  })
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close(true)
+  })
+  menu.addEventListener('click', event => {
+    if (event.target.closest('a')) close()
+  })
+  // A hidden open menu would keep the piano shortcuts disabled.
+  matchMedia('(max-width: 640px)').addEventListener('change', event => {
+    if (!event.matches) close()
+  })
+})()

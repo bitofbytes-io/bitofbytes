@@ -8,9 +8,9 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/DryWaters/bitofbytes/models"
@@ -39,8 +39,8 @@ type failedReader struct{}
 func (failedReader) Read([]byte) (int, error) { return 0, errors.New("internal diagnostic") }
 
 func TestTargetsCoverEveryProject(t *testing.T) {
-	targets := projectTargets()
 	projects := models.Projects()
+	targets := projectTargets(projects)
 	if len(targets) != len(projects) {
 		t.Fatalf("targets=%d projects=%d", len(targets), len(projects))
 	}
@@ -181,7 +181,7 @@ func TestSnapshotLifecycle(t *testing.T) {
 	}
 }
 
-func TestCanceledCheckPreservesLastDownAndUptime(t *testing.T) {
+func TestCanceledCheckPreservesSnapshot(t *testing.T) {
 	f := newCheckFixture()
 	f.probe(503, 0)
 	for range minUptimeSamples - 1 {
@@ -193,36 +193,16 @@ func TestCanceledCheckPreservesLastDownAndUptime(t *testing.T) {
 		t.Fatalf("prior failure and uptime: %+v", before)
 	}
 
-	// Only shutdown can interrupt the in-flight request.
-	started := make(chan struct{})
-	f.client.Timeout = 0
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	f.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		close(started)
+		cancel()
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		f.poll(ctx)
-	}()
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("check did not start")
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatal("poll did not finish after cancel")
-	}
-
-	after := f.Snapshot()[0]
-	if !after.HasLastDown || after.LastDownAgo != before.LastDownAgo || !after.HasUptime || after.Uptime24h != before.Uptime24h {
-		t.Fatalf("shutdown changed history: before=%+v after=%+v", before, after)
+	f.poll(ctx)
+	if after := f.Snapshot()[0]; after != before {
+		t.Fatalf("shutdown changed snapshot: before=%+v after=%+v", before, after)
 	}
 }
 
@@ -268,95 +248,82 @@ func TestSnapshotDoesNotMarkConcurrentSuccessDown(t *testing.T) {
 	}
 }
 
+func TestRunAlreadyCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	c := newChecker([]target{{"Example", "https://example.test/health"}})
+	c.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		t.Error("unexpected check after cancellation")
+		return nil, context.Canceled
+	})
+	c.Run(ctx)
+}
+
 func TestRunImmediateBoundedNonBlockingAndCanceled(t *testing.T) {
-	c := newChecker(projectTargets())
-	c.interval = time.Millisecond
-	var active, maximum, calls atomic.Int32
-	started := make(chan struct{}, concurrency)
-	c.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		calls.Add(1)
-		n := active.Add(1)
-		defer active.Add(-1)
-		for old := maximum.Load(); n > old; old = maximum.Load() {
-			if maximum.CompareAndSwap(old, n) {
-				break
+	synctest.Test(t, func(t *testing.T) {
+		targets := make([]target, concurrency+1)
+		for i := range targets {
+			targets[i] = target{"Example", "https://example.test/health"}
+		}
+		c := newChecker(targets)
+		var active, calls atomic.Int32
+		c.client.Timeout = 0
+		c.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			calls.Add(1)
+			active.Add(1)
+			defer active.Add(-1)
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go c.Run(ctx)
+		synctest.Wait()
+		if active.Load() != concurrency {
+			t.Fatalf("initial active checks = %d, want %d", active.Load(), concurrency)
+		}
+		// A blocked transport must leave snapshots available across ticks.
+		time.Sleep(2 * pollInterval)
+		for _, entry := range c.Snapshot() {
+			if entry.Up || entry.HasLastDown {
+				t.Fatalf("unfinished check has a result: %+v", entry)
 			}
 		}
-		started <- struct{}{}
-		<-r.Context().Done()
-		return nil, r.Context().Err()
+		if calls.Load() != concurrency {
+			t.Fatal("polls overlapped or concurrency exceeded")
+		}
+		cancel()
+		synctest.Wait()
+		if active.Load() != 0 {
+			t.Fatal("checks still running")
+		}
 	})
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() { defer close(done); c.Run(ctx) }()
-	for range concurrency {
-		select {
-		case <-started:
-		case <-time.After(time.Second):
-			t.Fatal("initial checks did not start")
-		}
-	}
-	snapshots := make(chan struct{})
-	go func() {
-		defer close(snapshots)
-		for range 100 {
-			c.Snapshot()
-		}
-	}()
-	select {
-	case <-snapshots:
-	case <-time.After(time.Second):
-		t.Fatal("network I/O holds snapshot lock")
-	}
-	time.Sleep(10 * time.Millisecond)
-	if calls.Load() != concurrency || maximum.Load() > concurrency {
-		t.Fatal("polls overlapped or concurrency exceeded")
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatal("poller did not stop")
-	}
-	if active.Load() != 0 {
-		t.Fatal("checks still running")
-	}
-	for _, entry := range c.Snapshot() {
-		if entry.Up {
-			t.Fatal("canceled check is up")
-		}
-	}
 }
 
 func TestRepeatedPollingAndConcurrentSnapshots(t *testing.T) {
-	c := newChecker(projectTargets())
-	c.interval = time.Millisecond
-	var calls atomic.Int32
-	c.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
-		calls.Add(1)
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok"))}, nil
-	})
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() { defer close(done); c.Run(ctx) }()
-	var readers sync.WaitGroup
-	for range 4 {
-		readers.Go(func() {
-			for range 1000 {
-				c.Snapshot()
-			}
+	synctest.Test(t, func(t *testing.T) {
+		c := newChecker([]target{{"A", "https://a.test"}, {"B", "https://b.test"}})
+		var calls atomic.Int32
+		c.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+			calls.Add(1)
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
 		})
-	}
-	readers.Wait()
-	deadline := time.Now().Add(time.Second)
-	for calls.Load() < 16 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
-	cancel()
-	<-done
-	if calls.Load() < 16 {
-		t.Fatal("poller did not repeat")
-	}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go c.Run(ctx)
+		synctest.Wait()
+		for range 4 {
+			go func() {
+				time.Sleep(pollInterval)
+				for range 100 {
+					c.Snapshot()
+				}
+			}()
+		}
+		time.Sleep(pollInterval)
+		synctest.Wait()
+		if got := int(calls.Load()); got != 2*len(c.targets) {
+			t.Fatalf("two polls made %d checks", got)
+		}
+	})
 }

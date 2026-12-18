@@ -81,7 +81,7 @@ func TestEveryInternalLinkAndAssetResolves(t *testing.T) {
 
 	for _, want := range []string{
 		"/feed.xml", "/projects/carma", "/projects/carma/feed.xml",
-		"/static/daniel-waters-resume.pdf",
+		"/static/daniel-waters-resume.pdf", "/static/piano/credits.txt",
 		"/static/styles.css?v=" + testAssetVersion,
 		"/static/nocturne.js?v=" + testAssetVersion,
 		"/static/screenshot-viewer.js?v=" + testAssetVersion,

@@ -17,23 +17,27 @@ import (
 	"github.com/DryWaters/bitofbytes/views"
 )
 
-// New builds the site's HTTP handler: the routes, static files, and the
-// middleware chain. staticDir is the directory served under /static/ and
-// assetVersion the ?v= value of this release's CSS and JS URLs (empty in a
-// development build).
-func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir string, assetVersion string, projectStatus *status.Checker) http.Handler {
-	portfolio := controllers.Portfolio{
-		Projects:   models.Projects(),
-		Activities: models.CurrentActivities(),
-		Updates:    models.AllUpdates(),
-		Templates: controllers.PortfolioTemplates{
-			Home:          views.Must(views.ParseFS(assetVersion, templates.FS, "home/index.gohtml", "base.gohtml")),
-			ProjectsIndex: views.Must(views.ParseFS(assetVersion, templates.FS, "projects/index.gohtml", "base.gohtml")),
-			ProjectDetail: views.Must(views.ParseFS(assetVersion, templates.FS, "projects/detail.gohtml", "base.gohtml")),
-			UpdatesIndex:  views.Must(views.ParseFS(assetVersion, templates.FS, "updates/index.gohtml", "base.gohtml")),
-			NotFound:      views.Must(views.ParseFS(assetVersion, templates.FS, "errors/404.gohtml", "base.gohtml")),
-		},
+// Site serves the portfolio and exposes its poller to the process lifecycle.
+type Site struct {
+	http.Handler
+	Status *status.Checker
+}
+
+// New loads one catalogue for the site and its status checks. An empty
+// assetVersion keeps development CSS and JavaScript URLs unversioned.
+func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir, assetVersion string) *Site {
+	page := func(name string) views.Page {
+		return views.Must(views.ParseFS(assetVersion, templates.FS, name, "base.gohtml"))
 	}
+	projects := models.Projects()
+	projectStatus := status.New(projects)
+	portfolio := controllers.NewPortfolio(projects, controllers.PortfolioTemplates{
+		Home:          page("home/index.gohtml"),
+		ProjectsIndex: page("projects/index.gohtml"),
+		ProjectDetail: page("projects/detail.gohtml"),
+		UpdatesIndex:  page("updates/index.gohtml"),
+		NotFound:      page("errors/404.gohtml"),
+	})
 
 	r := http.NewServeMux()
 	r.HandleFunc("GET /{$}", portfolio.Home)
@@ -41,7 +45,7 @@ func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir s
 	r.HandleFunc("GET /projects/{slug}", portfolio.ProjectDetail)
 	r.HandleFunc("GET /projects/{slug}/feed.xml", portfolio.ProjectFeed)
 	r.HandleFunc("GET /updates", portfolio.UpdatesIndex)
-	r.Handle("GET /status", controllers.Status{Snapshot: projectStatus.Snapshot, Page: views.Must(views.ParseFS(assetVersion, templates.FS, "status/index.gohtml", "base.gohtml"))})
+	r.Handle("GET /status", controllers.Status{Snapshot: projectStatus.Snapshot, Page: page("status/index.gohtml")})
 	r.HandleFunc("GET /feed.xml", portfolio.Feed)
 	// /health means the process is up and /ready means its dependencies are.
 	// bob has no database or mount, so /ready has nothing to check and always
@@ -49,13 +53,15 @@ func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir s
 	r.HandleFunc("GET /health", health)
 	r.HandleFunc("GET /healthz", health)
 	r.HandleFunc("GET /ready", ready)
-	// Support browser default icon discovery paths in addition to the template's
-	// explicit /static/... icon links.
-	r.Handle("GET /favicon.ico", cacheStatic(assetVersion, serveStaticFile(staticDir, "favicon.ico")))
-	r.Handle("GET /robots.txt", cacheStatic(assetVersion, serveStaticFile(staticDir, "robots.txt")))
 	r.HandleFunc("GET /sitemap.xml", portfolio.Sitemap)
-	r.Handle("GET /apple-touch-icon.png", cacheStatic(assetVersion, serveStaticFile(staticDir, "apple-touch-icon.png")))
-	r.Handle("GET /apple-touch-icon-precomposed.png", cacheStatic(assetVersion, serveStaticFile(staticDir, "apple-touch-icon.png")))
+
+	alias := func(path, name string) {
+		r.Handle("GET "+path, cacheStatic(assetVersion, serveStaticFile(staticDir, name)))
+	}
+	alias("/robots.txt", "robots.txt")
+	alias("/favicon.ico", "favicon.ico")
+	alias("/apple-touch-icon.png", "apple-touch-icon.png")
+	alias("/apple-touch-icon-precomposed.png", "apple-touch-icon.png")
 
 	staticHandler := http.FileServer(noDirFS{http.Dir(staticDir)})
 	r.Handle("GET /static/", cacheStatic(assetVersion, http.StripPrefix("/static/", staticHandler)))
@@ -64,7 +70,7 @@ func New(cfg config.Config, logger *slog.Logger, m *metrics.Metrics, staticDir s
 
 	handler := middleware.SecureHeaders(cfg.EnableHSTS)(r)
 	// Keep request timing outermost so it covers every middleware.
-	return middleware.RequestLogger(logger, m.Observe)(handler)
+	return &Site{Handler: middleware.RequestLogger(logger, m.Observe)(handler), Status: projectStatus}
 }
 
 func health(w http.ResponseWriter, r *http.Request) {

@@ -24,7 +24,11 @@ func RequestLogger(logger *slog.Logger, observe func(*http.Request, int, time.Du
 
 				status := rec.Status()
 				observe(r, status, duration)
-				logger.LogAttrs(r.Context(), requestLogLevel(status), "http request",
+				level := requestLogLevel(status)
+				if !logger.Enabled(r.Context(), level) {
+					return
+				}
+				logger.LogAttrs(r.Context(), level, "http request",
 					slog.String("method", r.Method),
 					slog.String("path", r.URL.Path),
 					slog.Int("status", status),

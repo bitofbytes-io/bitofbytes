@@ -3,6 +3,12 @@ on:
   push:
     branches: [ main ]
 
+# Keep verification in the same queue as the production push.
+concurrency:
+  group: deploy-production
+  # A rerun of an older commit must not displace a pending main release.
+  queue: max
+
 jobs:
   checks:
     permissions:
@@ -105,18 +111,27 @@ jobs:
           chmod 644 ~/.ssh/known_hosts
 
       - name: Push main to local bare repo (trigger hook)
+        id: trigger
         env:
+          GH_TOKEN: ${{ github.token }}
           MANAGER: ${{ env.MANAGER_HOST }}
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
           : "${IMAGE_DIGEST:?Missing image digest from the build step}"
+          current="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded revision $GITHUB_SHA. Main is at $current."
+            exit 0
+          fi
           git remote add local "ssh://git@${MANAGER}/srv/git/bob-ci.git"
-          git push --force \
+          git push \
             -o "image-digest=${IMAGE_REG}/bob@${IMAGE_DIGEST}" \
             local HEAD:refs/heads/main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       - name: Verify crystal1 deployed this revision
+        if: steps.trigger.outputs.pushed == 'true'
         env:
           EXPECTED_REVISION: ${{ github.sha }}
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}

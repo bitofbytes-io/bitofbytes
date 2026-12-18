@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,36 +23,41 @@ func sampleProjects() []models.Project {
 	}
 }
 
-func getProjects(t *testing.T, url string) string {
+func projectsIndex(t *testing.T) func(string) string {
 	t.Helper()
 	page := views.Must(views.ParseFS("", templates.FS, "projects/index.gohtml", "base.gohtml"))
-	portfolio := Portfolio{
-		Projects:  sampleProjects(),
-		Templates: PortfolioTemplates{ProjectsIndex: page},
-		Now:       fixedNow,
+	projects := sampleProjects()
+	portfolio := NewPortfolio(projects, PortfolioTemplates{ProjectsIndex: page})
+	portfolio.now = fixedNow
+	return func(url string) string {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		portfolio.ProjectsIndex(rr, httptest.NewRequest(http.MethodGet, url, nil))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s status = %d, want %d", url, rr.Code, http.StatusOK)
+		}
+		if !slices.Equal(slugs(projects), slugs(sampleProjects())) {
+			t.Fatalf("%s reordered the portfolio's projects", url)
+		}
+		return rr.Body.String()
 	}
-	rr := httptest.NewRecorder()
-	portfolio.ProjectsIndex(rr, httptest.NewRequest(http.MethodGet, url, nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("%s status = %d, want %d", url, rr.Code, http.StatusOK)
-	}
-	if portfolio.Projects[0].Slug != "noted" {
-		t.Fatalf("%s reordered the portfolio's projects", url)
-	}
-	return rr.Body.String()
 }
 
-// projectRow matches a row's title heading, capturing the project name and the
+// projectRow matches a row's title heading, capturing the slug, project name and the
 // rest of the heading, where the badge sits. Whitespace between the tags is
 // allowed, so reformatting the template does not change what it matches.
-var projectRow = regexp.MustCompile(`(?s)<h2 class="nc-row__title">\s*<a href="/projects/[^"]*">\s*([^<]*?)\s*</a>(.*?)</h2>`)
+var projectRow = regexp.MustCompile(`(?s)<h2 class="nc-row__title">\s*<a href="/projects/([^"]*)">\s*([^<]*?)\s*</a>(.*?)</h2>`)
 
 // projectRows lists names in display order, marking recent updates with *.
-func projectRows(body string) string {
+func projectRows(t *testing.T, body string) string {
+	t.Helper()
 	var names []string
 	for _, m := range projectRow.FindAllStringSubmatch(body, -1) {
-		name := m[1]
-		if strings.Contains(m[2], "Updated recently") {
+		name := m[2]
+		if !strings.EqualFold(name, m[1]) {
+			t.Errorf("fixture row %q links to %q", name, m[1])
+		}
+		if strings.Contains(m[3], "Updated recently") {
 			name += "*"
 		}
 		names = append(names, name)
@@ -80,7 +86,7 @@ func TestProjectRowsIgnoresLineBreaks(t *testing.T) {
 <h2 class="nc-row__title"><a href="/projects/dined">Dined</a>
     <span class="nc-badge">Updated recently</span></h2>`,
 	} {
-		if got := projectRows(body); got != want {
+		if got := projectRows(t, body); got != want {
 			t.Errorf("projectRows(%q) = %q, want %q", body, got, want)
 		}
 	}
@@ -89,6 +95,8 @@ func TestProjectRowsIgnoresLineBreaks(t *testing.T) {
 func TestProjectsIndexSortsAndFiltersByTech(t *testing.T) {
 	t.Parallel()
 	const updated = "Site* Dined* Carma Noted"
+	// Reuse one instance so in-place filtering would affect the next request.
+	getProjects := projectsIndex(t)
 	for _, tt := range []struct{ url, want string }{
 		{"/projects", updated},
 		{"/projects?sort=unknown", updated},
@@ -99,7 +107,15 @@ func TestProjectsIndexSortsAndFiltersByTech(t *testing.T) {
 		{"/projects?tech=Go", updated},
 		{"/projects?tech=", updated},
 	} {
-		if got := projectRows(getProjects(t, tt.url)); got != tt.want {
+		body := getProjects(tt.url)
+		current := "Recently updated"
+		if strings.Contains(tt.url, "sort=newest") {
+			current = "Newest first"
+		}
+		if !strings.Contains(body, `aria-current="true">`+current+`</a>`) {
+			t.Errorf("%s does not mark %q as current", tt.url, current)
+		}
+		if got := projectRows(t, body); got != tt.want {
 			t.Errorf("%s lists %q, want %q", tt.url, got, tt.want)
 		}
 	}
@@ -107,7 +123,8 @@ func TestProjectsIndexSortsAndFiltersByTech(t *testing.T) {
 
 func TestProjectsIndexTechFilterKeepsSortAndLinks(t *testing.T) {
 	t.Parallel()
-	body := getProjects(t, "/projects?tech=htmx&sort=newest")
+	getProjects := projectsIndex(t)
+	body := getProjects("/projects?tech=htmx&sort=newest")
 
 	for _, want := range []string{
 		`Projects · 2 of 4`,
@@ -130,7 +147,8 @@ func TestProjectsIndexTechFilterKeepsSortAndLinks(t *testing.T) {
 
 func TestProjectsIndexWithoutFilterHasNoPill(t *testing.T) {
 	t.Parallel()
-	body := getProjects(t, "/projects")
+	getProjects := projectsIndex(t)
+	body := getProjects("/projects")
 
 	for _, want := range []string{
 		`Projects · 4<`,
@@ -149,9 +167,10 @@ func TestProjectsIndexWithoutFilterHasNoPill(t *testing.T) {
 
 func TestProjectsIndexUnknownTechShowsEmptyState(t *testing.T) {
 	t.Parallel()
-	body := getProjects(t, `/projects?tech=<b>Rust</b>&sort=newest`)
+	getProjects := projectsIndex(t)
+	body := getProjects(`/projects?tech=<b>Rust</b>&sort=newest`)
 
-	if got := projectRows(body); got != "" {
+	if got := projectRows(t, body); got != "" {
 		t.Errorf("unknown technology lists %v, want none", got)
 	}
 	for _, want := range []string{
