@@ -8,8 +8,8 @@ The project's history in the detail page aside, newest first. It is the only pla
 
 ## Updates page
 
-`/updates` lists every update from `models.AllUpdates()` in one `ol.nc-timeline.nc-timeline--page` (720px wide, 32px between items, 24px on phone). Each item wraps its content in an `a.nc-timeline__entry` to the project page, so the whole item is the touch target: the date (with "latest" on the first item only), the project name (`nc-timeline__name`, Plex Sans 600 17px `accent`, underlined on hover like the ledger), then the note.
+`/updates` lists every entry from `models.UpdatesOf(projects)` in one `ol.nc-timeline.nc-timeline--page`. Each `a.nc-timeline__entry` links the date, project name and note to the project page. Only the first date carries the “latest” marker. See [the live stylesheet](../../../../../static/styles.css) for layout and type.
 
-`?project=<slug>` narrows the page to one project. A `nav.nc-filter` above the timeline holds a chip row (`ul.nc-chips`): "All projects" plus one `a.nc-chip` per project, and the active one carries `aria-current="true"` (`accent` fill, `on-accent` text). The eyebrow becomes "Changelog · 3 of 22 updates", the title "Carma *updates*", and the intro links that project's feed. An unknown slug is ignored and shows the full list.
+`?project=<slug>` narrows the page to one project. The `nav.nc-filter` chips include “All projects” and one link per project with updates. The current chip carries `aria-current="true"`. Filtering changes the count, heading and feed link. An unknown slug shows the full list.
 
-The project page adds one `p.nc-timeline__more` under its Timeline: "All Carma updates" (to `/updates?project=<slug>`) and "Atom feed" (to `/projects/<slug>/feed.xml`), `ink-muted` 15px with `nc-prose-link` links.
+The project timeline ends with links to `/updates?project=<slug>` and `/projects/<slug>/feed.xml`.

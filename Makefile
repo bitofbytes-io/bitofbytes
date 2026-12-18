@@ -1,21 +1,17 @@
-.PHONY: configure-image run local build-github lint test check vuln js-check js-test
+.DEFAULT_GOAL := check
+.PHONY: run local build-github lint test check vuln js-check js-test
 
 # Pinned to match the sibling repos (dined, noted); never @latest.
 GOVULNCHECK_VERSION ?= v1.7.0
 
-configure-image:
-	$(eval REGISTRY ?= registry.tail209cfc.ts.net)
-	$(eval IMAGE_NAME ?= $(REGISTRY)/bob)
-	$(eval SHORT_SHA := $(shell git rev-parse --short HEAD))
-	$(eval REVISION ?= $(shell git rev-parse HEAD 2>/dev/null))
-	$(eval IMAGE_TAG ?= $(SHORT_SHA))
-	$(eval VERSION ?= $(IMAGE_TAG))
-	$(eval SOURCE_URL ?= https://github.com/bitofbytes-io/bitofbytes)
-	$(eval IMAGE := $(IMAGE_NAME):$(IMAGE_TAG))
-	$(eval LOG_LEVEL ?= warn)
-	$(eval OCI_LABEL_ARGS := --label "org.opencontainers.image.source=$(SOURCE_URL)" --label "org.opencontainers.image.revision=$(REVISION)" --label "org.opencontainers.image.version=$(VERSION)" --label "org.opencontainers.image.title=bitofbytes" --label "org.opencontainers.image.description=BitOfBytes web application")
-	$(eval DOCKER_BUILD_ARGS := -f Docker/Dockerfile --build-arg LOG_LEVEL=$(LOG_LEVEL) --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) --build-arg SOURCE_URL=$(SOURCE_URL) $(OCI_LABEL_ARGS) -t $(IMAGE))
-	@true
+REGISTRY ?= registry.tail209cfc.ts.net
+IMAGE_NAME ?= $(REGISTRY)/bob
+IMAGE_TAG ?= $(shell git rev-parse --short HEAD)
+IMAGE = $(IMAGE_NAME):$(IMAGE_TAG)
+VERSION ?= $(IMAGE_TAG)
+REVISION ?= $(shell git rev-parse HEAD)
+SOURCE_URL ?= https://github.com/bitofbytes-io/bitofbytes
+LOG_LEVEL ?= warn
 
 # The app reads only the process environment. `run` exports an optional .env
 # (copied from .env.template); `local` does the same on each launch via .air.toml.
@@ -29,10 +25,13 @@ local:
 
 # CI: build the arm64 image and push it in one step. METADATA_FILE, when set,
 # receives buildx's build metadata; CI reads the pushed digest from it.
-build-github: configure-image
+build-github:
 	echo ">> Building and pushing $(IMAGE)"
-	-docker buildx inspect >/dev/null 2>&1 || docker buildx create --use
-	docker buildx build $(DOCKER_BUILD_ARGS) --platform=linux/arm64/v8 $(if $(METADATA_FILE),--metadata-file "$(METADATA_FILE)") --push .
+	docker buildx inspect >/dev/null 2>&1 || docker buildx create --use
+	docker buildx build -f Docker/Dockerfile --platform=linux/arm64/v8 \
+		--build-arg LOG_LEVEL="$(LOG_LEVEL)" --build-arg VERSION="$(VERSION)" \
+		--build-arg REVISION="$(REVISION)" --build-arg SOURCE_URL="$(SOURCE_URL)" \
+		$(if $(METADATA_FILE),--metadata-file "$(METADATA_FILE)") -t "$(IMAGE)" --push .
 
 # Linters (including govet) and the gofmt/goimports formatters are configured in .golangci.yml;
 # `golangci-lint fmt` applies the formatting fixes.
