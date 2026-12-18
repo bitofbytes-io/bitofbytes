@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"time"
+
 	"github.com/DryWaters/bitofbytes/models"
 	"github.com/DryWaters/bitofbytes/views"
 )
@@ -51,12 +53,13 @@ func updatesMeta() views.Meta {
 
 func projectMeta(project models.Project) views.Meta {
 	image := project.Thumbnail().Path
+	path := projectPath(project.Slug)
 	jsonld := map[string]any{
 		"@context":            "https://schema.org",
 		"@type":               "SoftwareApplication",
 		"name":                project.Name,
 		"description":         project.Tagline,
-		"url":                 views.SiteURL + "/projects/" + project.Slug,
+		"url":                 views.SiteURL + path,
 		"applicationCategory": "WebApplication",
 		"author": map[string]any{
 			"@type": "Person",
@@ -68,12 +71,12 @@ func projectMeta(project models.Project) views.Meta {
 		jsonld["image"] = views.SiteURL + image
 	}
 	if updated := project.UpdatedOn(); !updated.IsZero() {
-		jsonld["dateModified"] = updated.Format(sitemapDateLayout)
+		jsonld["dateModified"] = updated.Format(time.DateOnly)
 	}
 	return views.Meta{
 		Title:       project.Name + " | " + siteName,
 		Description: project.Tagline,
-		Path:        "/projects/" + project.Slug,
+		Path:        path,
 		Image:       image,
 		JSONLD:      jsonld,
 	}

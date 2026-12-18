@@ -31,7 +31,7 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 		},
 	}
 
-	got := updatesOf(projects)
+	got := UpdatesOf(projects)
 	want := []FeedEntry{
 		{Slug: "carma", Name: "Carma", Date: time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC), Note: "Added VIN decoding."},
 		{Slug: "noted", Name: "Noted", Date: time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC), Note: "Added search."},
@@ -39,7 +39,7 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 		{Slug: "carma", Name: "Carma", Date: time.Date(2026, 10, 4, 0, 0, 0, 0, time.UTC), Note: "Secured cookies."},
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("updatesOf() =\n%v\nwant\n%v", got, want)
+		t.Fatalf("UpdatesOf() =\n%v\nwant\n%v", got, want)
 	}
 	if id := got[0].ID(); id != "tag:bitofbytes.io,2026-10-15:carma" {
 		t.Errorf("ID() = %q", id)
@@ -49,18 +49,19 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 	}
 }
 
-// Every update in the catalog must parse, or AllUpdates would drop it, and
+// Every update in the catalog must parse, or UpdatesOf would drop it, and
 // Atom IDs must be unique.
-func TestAllUpdatesCoversEveryUpdateWithUniqueIDs(t *testing.T) {
+func TestCatalogueUpdatesHaveUniqueIDs(t *testing.T) {
 	t.Parallel()
 
+	projects := Projects()
 	want := 0
-	for _, project := range Projects() {
+	for _, project := range projects {
 		want += 1 + len(project.PreviousUpdates)
 	}
-	entries := AllUpdates()
+	entries := UpdatesOf(projects)
 	if len(entries) != want {
-		t.Fatalf("AllUpdates() has %d entries, want %d (an update date does not parse)", len(entries), want)
+		t.Fatalf("UpdatesOf(Projects()) has %d entries, want %d (an update date does not parse)", len(entries), want)
 	}
 
 	ids := map[string]bool{}

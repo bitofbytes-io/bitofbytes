@@ -28,7 +28,7 @@ func (p Page) ExecuteStatus(w http.ResponseWriter, r *http.Request, status int, 
 	var buf bytes.Buffer
 	err := p.htmlTpl.Execute(&buf, data)
 	if err != nil {
-		slog.Error("executing template", "error", err)
+		slog.ErrorContext(r.Context(), "executing template", "error", err)
 		http.Error(w, "There was an error executing the template.", http.StatusInternalServerError)
 		return
 	}
@@ -37,7 +37,7 @@ func (p Page) ExecuteStatus(w http.ResponseWriter, r *http.Request, status int, 
 	if _, err := io.Copy(w, &buf); err != nil {
 		// The response may already be committed, so log the write failure
 		// without trying to append an error page.
-		slog.Error("writing template response", "error", err)
+		slog.ErrorContext(r.Context(), "writing template response", "error", err)
 	}
 }
 

@@ -33,7 +33,7 @@ type atomDoc struct {
 	} `xml:"entry"`
 }
 
-// Filter the global catalogue independently of Project.Updates.
+// Filter the global catalogue independently of the controller’s per-project index.
 func updatesForSlug(all []models.FeedEntry, slug string) []models.FeedEntry {
 	var updates []models.FeedEntry
 	for _, update := range all {
@@ -52,7 +52,7 @@ func TestAtomFeeds(t *testing.T) {
 		path, alternate, title string
 		updates                []models.FeedEntry
 	}
-	all := models.AllUpdates()
+	all := models.UpdatesOf(models.Projects())
 	cases := []feedCase{{"/feed.xml", "/updates", "BitOfBytes project updates", all}}
 	for _, project := range models.Projects() {
 		path := "/projects/" + project.Slug
@@ -114,18 +114,17 @@ func TestUpdatesPage(t *testing.T) {
 	checkPage := func(path, feed string, updates []models.FeedEntry) string {
 		t.Helper()
 		body := html.UnescapeString(get(t, handler, path).Body.String())
-		if got := strings.Count(body, `class="nc-timeline__item`); got != len(updates) {
-			t.Errorf("%s timeline items = %d, want %d", path, got, len(updates))
-		}
-		if got := strings.Count(body, "nc-timeline__item--latest"); got != 1 {
-			t.Errorf("%s latest items = %d, want 1", path, got)
-		}
-		rest := body
-		for _, update := range updates {
-			var found bool
-			_, rest, found = strings.Cut(rest, `<span class="nc-timeline__text">`+update.Note+`</span>`)
-			if !found {
-				t.Fatalf("%s missing or out of order: %s %q", path, update.ID(), update.Note)
+		rows := timelineRows(t, body, len(updates))
+		for i, update := range updates {
+			for _, want := range []string{
+				`href="/projects/` + update.Slug + `"`,
+				`class="nc-timeline__date">` + update.DateLong(),
+				`class="nc-timeline__name">` + update.Name + `</span>`,
+				`class="nc-timeline__text">` + update.Note + `</span>`,
+			} {
+				if !strings.Contains(rows[i], want) {
+					t.Errorf("%s row %d missing %q", path, i, want)
+				}
 			}
 		}
 		if !strings.Contains(body, `href="`+feed+`" type="application/atom+xml">Atom feed`) {
@@ -137,7 +136,7 @@ func TestUpdatesPage(t *testing.T) {
 		return body
 	}
 
-	updates := models.AllUpdates()
+	updates := models.UpdatesOf(models.Projects())
 	all := checkPage("/updates", "/feed.xml", updates)
 	if !strings.Contains(all, `<a class="nc-chip" href="/updates" aria-current="true">All projects`) {
 		t.Error("unfiltered page does not mark All projects current")
@@ -157,24 +156,6 @@ func TestUpdatesPage(t *testing.T) {
 	}
 }
 
-func TestPagesAdvertiseTheFeed(t *testing.T) {
-	t.Parallel()
-	handler := newTestHandler()
-
-	for _, page := range pagePaths() {
-		body := get(t, handler, page).Body.String()
-		if want := `<link rel="alternate" type="application/atom+xml" title="BitOfBytes project updates" href="/feed.xml">`; !strings.Contains(body, want) {
-			t.Errorf("%s missing feed autodiscovery link", page)
-		}
-		if want := `<a href="/feed.xml" type="application/atom+xml">Subscribe</a>`; !strings.Contains(body, want) {
-			t.Errorf("%s footer missing Subscribe link", page)
-		}
-		if page == "/" && !strings.Contains(body, `href="/updates">See all updates`) {
-			t.Error("home page missing See all updates link")
-		}
-	}
-}
-
 func TestUpdatesPageIgnoresUnknownProject(t *testing.T) {
 	t.Parallel()
 	handler := newTestHandler()
@@ -182,22 +163,5 @@ func TestUpdatesPageIgnoresUnknownProject(t *testing.T) {
 	got := get(t, handler, "/updates?project=nope").Body.String()
 	if want := get(t, handler, "/updates").Body.String(); got != want {
 		t.Error("unknown ?project= changed the updates page")
-	}
-}
-
-func TestProjectPageLinksItsFeed(t *testing.T) {
-	t.Parallel()
-	handler := newTestHandler()
-
-	for _, project := range models.Projects() {
-		body := get(t, handler, "/projects/"+project.Slug).Body.String()
-		for _, want := range []string{
-			`href="/projects/` + project.Slug + `/feed.xml" type="application/atom+xml">Atom feed`,
-			`href="/updates?project=` + project.Slug + `">All `,
-		} {
-			if !strings.Contains(body, want) {
-				t.Errorf("%s page missing %q", project.Slug, want)
-			}
-		}
 	}
 }

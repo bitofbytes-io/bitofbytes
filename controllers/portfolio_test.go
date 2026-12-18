@@ -1,12 +1,11 @@
 package controllers
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/DryWaters/bitofbytes/models"
@@ -17,17 +16,14 @@ import (
 func TestHomepageEscapesProjectContent(t *testing.T) {
 	t.Parallel()
 	page := views.Must(views.ParseFS("", templates.FS, "home/index.gohtml", "base.gohtml"))
-	portfolio := Portfolio{
-		Projects: []models.Project{{
-			Slug:            "example",
-			Name:            `A "quoted" <b>project</b>`,
-			Notes:           `Added <script>alert("unsafe")</script> & more.`,
-			LastUpdate:      "September 6, 2026",
-			FirstCommitDate: "2026-01-02",
-		}},
-		Templates: PortfolioTemplates{Home: page},
-		Now:       fixedNow,
-	}
+	portfolio := NewPortfolio([]models.Project{{
+		Slug:            "example",
+		Name:            `A "quoted" <b>project</b>`,
+		Notes:           `Added <script>alert("unsafe")</script> & more.`,
+		LastUpdate:      "September 6, 2026",
+		FirstCommitDate: "2026-01-02",
+	}}, PortfolioTemplates{Home: page})
+	portfolio.now = fixedNow
 	rr := httptest.NewRecorder()
 	portfolio.Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rr.Code != http.StatusOK {
@@ -49,126 +45,92 @@ func TestHomepageEscapesProjectContent(t *testing.T) {
 
 func fixedNow() time.Time { return time.Date(2026, time.September, 24, 12, 0, 0, 0, time.UTC) }
 
-func homePortfolio(t *testing.T, projects []models.Project) Portfolio {
-	t.Helper()
-	fsys := fstest.MapFS{
-		"home/index.tmpl": {Data: []byte(
-			`{{ range .Selected }}[{{ .Slug }}]{{ end }}` +
-				`|{{ range .Updates }}{{ .Slug }} {{ end }}` +
-				`|{{ .Total }} {{ .RecentCount }}`)},
+func slugs(projects []models.Project) []string {
+	var result []string
+	for _, p := range projects {
+		result = append(result, p.Slug)
 	}
-	return Portfolio{
-		Projects:  projects,
-		Templates: PortfolioTemplates{Home: views.Must(views.ParseFS("", fsys, "home/index.tmpl"))},
-		Now:       fixedNow,
+	return result
+}
+
+func TestSelectedProjects(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		recent []models.Project
+		want   []string
+	}{
+		{models.SortByLastUpdate(sampleProjects()), []string{"noted", "carma", "dined", "site"}},
+		{[]models.Project{{Slug: "a"}, {Slug: "b"}, {Slug: "c"}, {Slug: "d"}, {Slug: "e"}}, []string{"a", "b", "c", "d"}},
+	} {
+		if got := slugs(selectedProjects(tt.recent)); !slices.Equal(got, tt.want) {
+			t.Errorf("selected = %v, want %v", got, tt.want)
+		}
 	}
 }
 
-func TestHomePutsSelectedProjectsInEditorialOrder(t *testing.T) {
+func TestHomeChangelog(t *testing.T) {
 	t.Parallel()
-	rr := httptest.NewRecorder()
-	homePortfolio(t, sampleProjects()).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-
-	want := "[noted][carma][dined][site]|site dined carma |4 2"
-	if got := rr.Body.String(); got != want {
-		t.Fatalf("home data =\n%q\nwant\n%q", got, want)
-	}
-}
-
-// The changelog count is updates, not projects: a project's previous updates
-// inside the window count too.
-func TestHomeCountsEveryRecentUpdate(t *testing.T) {
-	t.Parallel()
+	page := views.Must(views.ParseFS("", templates.FS, "home/index.gohtml", "base.gohtml"))
 	projects := []models.Project{
-		{Slug: "carma", LastUpdate: "September 20, 2026", PreviousUpdates: []models.ProjectUpdate{
-			{Date: "September 1, 2026"},
-			{Date: "August 1, 2026"},
-		}},
+		{Slug: "older", LastUpdate: "August 1, 2026"},
 		{Slug: "noted", LastUpdate: "September 6, 2026"},
+		{Slug: "carma", LastUpdate: "September 20, 2026", PreviousUpdates: []models.ProjectUpdate{
+			{Date: "September 1, 2026"}, {Date: "August 1, 2026"},
+		}},
 	}
-	rr := httptest.NewRecorder()
-	homePortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-
-	// August 1 is outside the 30 days before fixedNow.
-	if got := rr.Body.String(); !strings.HasSuffix(got, "|2 3") {
-		t.Fatalf("home data = %q, want 3 recent updates", got)
+	for _, tc := range []struct {
+		n     int
+		label string
+	}{
+		{1, "Changelog"},
+		{2, "Changelog · 1 update in the last 30 days"},
+		{3, "Changelog · 3 updates in the last 30 days"},
+	} {
+		p := NewPortfolio(projects[:tc.n], PortfolioTemplates{Home: page})
+		p.now = fixedNow
+		rr := httptest.NewRecorder()
+		p.Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+		if !strings.Contains(rr.Body.String(), `<p class="nc-eyebrow">`+tc.label+`</p>`) {
+			t.Errorf("%d projects: missing %q", tc.n, tc.label)
+		}
 	}
 }
 
-func TestHomeFeaturesNewestScreenshotOtherThanThisSite(t *testing.T) {
+func TestLatestUpdates(t *testing.T) {
 	t.Parallel()
-	shot := []models.ProjectScreenshot{{Path: "/static/shot.png", Alt: "A screenshot"}}
+	shot := []models.ProjectScreenshot{{Path: "/static/shot.webp"}}
 	projects := []models.Project{
-		{Slug: "bitofbytes", FirstCommitDate: "2024-06-29", LastUpdate: "September 24, 2026", Screenshots: shot},
-		{Slug: "bare", FirstCommitDate: "2026-08-01", LastUpdate: "September 20, 2026"},
-		{Slug: "dined", FirstCommitDate: "2026-05-10", LastUpdate: "September 6, 2026", Screenshots: shot},
-		{Slug: "noted", FirstCommitDate: "2026-07-13", LastUpdate: "July 26, 2026", Screenshots: shot},
-		{Slug: "carma", FirstCommitDate: "2026-07-31", LastUpdate: "July 3, 2026", Screenshots: shot},
+		{Slug: "bitofbytes", Screenshots: shot}, {Slug: "bare"},
+		{Slug: "dined", Screenshots: shot}, {Slug: "noted", Screenshots: shot}, {Slug: "carma", Screenshots: shot},
 	}
-	fsys := fstest.MapFS{"home/index.tmpl": {Data: []byte(
-		`{{ if .HasFeatured }}{{ .Featured.Slug }}{{ end }}|{{ range .Updates }}{{ .Slug }} {{ end }}|{{ .RecentLabel }}`)}}
-	portfolio := Portfolio{
-		Projects:  projects,
-		Templates: PortfolioTemplates{Home: views.Must(views.ParseFS("", fsys, "home/index.tmpl"))},
-		Now:       fixedNow,
-	}
-
-	rr := httptest.NewRecorder()
-	portfolio.Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-	// bitofbytes is skipped as the feature but stays in the ledger; bare has
-	// no screenshot; the ledger leaves out the featured dined.
-	if got, want := rr.Body.String(), "dined|bitofbytes bare noted |3 updates"; got != want {
-		t.Fatalf("home data = %q, want %q", got, want)
-	}
-
-	portfolio.Projects = projects[:2]
-	rr = httptest.NewRecorder()
-	portfolio.Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-	if got, want := rr.Body.String(), "|bitofbytes bare |2 updates"; got != want {
-		t.Fatalf("home data without a feature = %q, want %q", got, want)
-	}
-
-	portfolio.Projects = projects[4:]
-	rr = httptest.NewRecorder()
-	portfolio.Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-	if got, want := rr.Body.String(), "carma||0 updates"; got != want {
-		t.Fatalf("home data with only a feature = %q, want %q", got, want)
-	}
-}
-
-func TestHomeFillsMissingSelectionsWithRecentProjects(t *testing.T) {
-	t.Parallel()
-	var projects []models.Project
-	for i := range 10 {
-		projects = append(projects, models.Project{
-			Slug:            string(rune('a' + i)),
-			FirstCommitDate: fmt.Sprintf("2025-01-%02d", 10-i),
-			LastUpdate:      time.Date(2026, time.January, 1+i, 0, 0, 0, 0, time.UTC).Format("January 2, 2006"),
-		})
-	}
-	rr := httptest.NewRecorder()
-	homePortfolio(t, projects).Home(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-
-	if got, want := rr.Body.String(), "[j][i][h][g]|j i h |10 0"; got != want {
-		t.Fatalf("home data = %q, want %q", got, want)
+	for _, tt := range []struct {
+		projects []models.Project
+		feature  *models.Project
+		ledger   []string
+	}{
+		{projects, &projects[2], []string{"bitofbytes", "bare", "noted"}},
+		{projects[:2], nil, []string{"bitofbytes", "bare"}},
+		{projects[4:], &projects[4], nil},
+		{projects[:1], nil, []string{"bitofbytes"}},
+	} {
+		feature, ledger := latestUpdates(tt.projects)
+		if feature != tt.feature || !slices.Equal(slugs(ledger), tt.ledger) {
+			t.Errorf("feature=%v, ledger=%v, want %v and %v", feature, slugs(ledger), tt.feature, tt.ledger)
+		}
 	}
 }
 
 func TestSingleProjectWithoutScreenshotsOrLiveSite(t *testing.T) {
 	t.Parallel()
 	page := views.Must(views.ParseFS("", templates.FS, "projects/detail.gohtml", "base.gohtml"))
-	portfolio := Portfolio{
-		Projects: []models.Project{{
-			Slug:            "bare",
-			Name:            "Bare",
-			RepoURL:         "https://github.com/bitofbytes-io/bare",
-			Notes:           "Shipped the first version.",
-			LastUpdate:      "September 6, 2026",
-			FirstCommitDate: "2026-09-01",
-		}},
-		Templates: PortfolioTemplates{ProjectDetail: page},
-		Now:       fixedNow,
-	}
+	portfolio := NewPortfolio([]models.Project{{
+		Slug:            "bare",
+		Name:            "Bare",
+		RepoURL:         "https://github.com/bitofbytes-io/bare",
+		Notes:           "Shipped the first version.",
+		LastUpdate:      "September 6, 2026",
+		FirstCommitDate: "2026-09-01",
+	}}, PortfolioTemplates{ProjectDetail: page})
 	req := httptest.NewRequest(http.MethodGet, "/projects/bare", nil)
 	req.SetPathValue("slug", "bare")
 	rr := httptest.NewRecorder()
@@ -188,7 +150,7 @@ func TestSingleProjectWithoutScreenshotsOrLiveSite(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	for _, unwanted := range []string{`nc-hero-shot`, `Screenshots`, `Open live site`, `nc-pager`} {
+	for _, unwanted := range []string{`nc-hero-shot`, `Screenshots`, `Open live site`, `nc-pager`, `screenshot-viewer.js`, `<dialog`} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("unexpected %q on the single project page", unwanted)
 		}

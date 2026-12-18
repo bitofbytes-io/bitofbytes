@@ -99,17 +99,15 @@ type result struct {
 
 // Checker keeps a small in-memory snapshot; constructing it performs no I/O.
 type Checker struct {
-	targets  []target
-	client   *http.Client
-	interval time.Duration
-	now      func() time.Time
-	mu       sync.RWMutex
-	results  []result
-	history  []ring // per target, rolling poll samples for the uptime percentage
+	targets []target
+	client  *http.Client
+	now     func() time.Time
+	mu      sync.RWMutex
+	results []result
+	history []ring // per target, rolling poll samples for the uptime percentage
 }
 
-func projectTargets() []target {
-	projects := models.Projects()
+func projectTargets(projects []models.Project) []target {
 	targets := make([]target, 0, len(projects))
 	for _, project := range projects {
 		targets = append(targets, target{name: project.Name, url: project.HealthURL})
@@ -117,16 +115,15 @@ func projectTargets() []target {
 	return targets
 }
 
-func New() *Checker { return newChecker(projectTargets()) }
+func New(projects []models.Project) *Checker { return newChecker(projectTargets(projects)) }
 
 func newChecker(targets []target) *Checker {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	return &Checker{
-		targets:  targets,
-		results:  make([]result, len(targets)),
-		history:  make([]ring, len(targets)),
-		interval: pollInterval,
-		now:      time.Now,
+		targets: targets,
+		results: make([]result, len(targets)),
+		history: make([]ring, len(targets)),
+		now:     time.Now,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   checkTimeout,
@@ -140,7 +137,7 @@ func newChecker(targets []target) *Checker {
 // each completes before the next begins, including when a check is slow.
 func (c *Checker) Run(ctx context.Context) {
 	defer c.client.CloseIdleConnections()
-	ticker := time.NewTicker(c.interval)
+	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 	for {
 		if ctx.Err() != nil {
@@ -164,31 +161,35 @@ func (c *Checker) poll(ctx context.Context) {
 				started := c.now()
 				up := c.check(ctx, c.targets[i].url)
 				checked := c.now()
-				c.mu.Lock()
-				r := result{up: up, checked: checked, latency: checked.Sub(started), lastDown: c.results[i].lastDown}
-				// A check cut short by shutdown is not an outage, nor a sample.
-				if ctx.Err() == nil {
-					c.history[i].add(checked, up)
-					if !up {
-						r.lastDown = checked
-					}
-				}
-				c.results[i] = r
-				c.mu.Unlock()
+				c.publish(ctx, i, up, started, checked)
 			}
 		})
 	}
+enqueue:
 	for i := range c.targets {
 		select {
 		case jobs <- i:
 		case <-ctx.Done():
-			close(jobs)
-			workers.Wait()
-			return
+			break enqueue
 		}
 	}
 	close(jobs)
 	workers.Wait()
+}
+
+func (c *Checker) publish(ctx context.Context, i int, up bool, started, checked time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// Shutdown cancels a poll. Keep both the last completed result and its history.
+	if ctx.Err() != nil {
+		return
+	}
+	r := &c.results[i]
+	r.up, r.checked, r.latency = up, checked, checked.Sub(started)
+	if !up {
+		r.lastDown = checked
+	}
+	c.history[i].add(checked, up)
 }
 
 func (c *Checker) check(ctx context.Context, endpoint string) bool {
@@ -226,7 +227,7 @@ func (c *Checker) Snapshot() []Entry {
 			entry.HasLastDown = true
 			entry.LastDownAgo = max(now.Sub(result.lastDown), 0)
 		}
-		entry.Uptime24h, entry.HasUptime = uptimePermille(c.history[i].count(now, uptimeWindow))
+		entry.Uptime24h, entry.HasUptime = uptimePermille(c.history[i].count(now))
 		entries[i] = entry
 	}
 	return entries

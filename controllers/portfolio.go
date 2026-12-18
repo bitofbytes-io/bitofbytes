@@ -12,15 +12,37 @@ import (
 	"github.com/DryWaters/bitofbytes/views"
 )
 
+// Portfolio owns read-only views of the same catalogue for all page and feed handlers.
 type Portfolio struct {
-	Projects   []models.Project
-	Activities models.Activities
-	// Updates are every project update, newest first, for /updates and the
-	// Atom feed.
-	Updates   []models.FeedEntry
-	Templates PortfolioTemplates
-	// Now returns the current time; nil means time.Now. Tests pin it.
-	Now func() time.Time
+	projects  []models.Project
+	byUpdate  []models.Project
+	updates   []models.FeedEntry
+	byProject map[string][]models.FeedEntry
+	filters   []UpdateFilter
+	templates PortfolioTemplates
+	now       func() time.Time
+}
+
+// NewPortfolio builds the sorted views once. Callers must leave the catalogue unchanged.
+func NewPortfolio(projects []models.Project, pages PortfolioTemplates) *Portfolio {
+	projects = models.ByFirstCommit(projects)
+	p := &Portfolio{
+		projects:  projects,
+		byUpdate:  models.SortByLastUpdate(projects),
+		updates:   models.UpdatesOf(projects),
+		byProject: make(map[string][]models.FeedEntry),
+		templates: pages,
+		now:       time.Now,
+	}
+	for _, e := range p.updates {
+		p.byProject[e.Slug] = append(p.byProject[e.Slug], e)
+	}
+	for _, project := range projects {
+		if len(p.byProject[project.Slug]) > 0 {
+			p.filters = append(p.filters, UpdateFilter{Slug: project.Slug, Name: project.Name})
+		}
+	}
+	return p
 }
 
 type PortfolioTemplates struct {
@@ -33,22 +55,15 @@ type PortfolioTemplates struct {
 
 type HomeData struct {
 	views.Meta
-	// Featured is the most recently updated project with a screenshot, other
-	// than this site itself; HasFeatured is false when there is none.
-	Featured    models.Project
-	HasFeatured bool
+	Featured *models.Project
 	// Updates are the most recently updated projects other than Featured,
 	// newest first; they may be newer than Featured.
 	Updates  []models.Project
 	Selected []models.Project
 	Total    int
-	// RecentCount is the number of updates, across all projects, within
-	// models.RecentWindow.
-	RecentCount int
-	// RecentLabel is RecentCount with its noun ("1 update", "6 updates").
+	// RecentLabel is empty when no updates fall within the rolling window.
 	RecentLabel string
-	// Activities are the "now" lines.
-	Activities models.Activities
+	Activities  models.Activities
 }
 
 type ProjectsIndexData struct {
@@ -80,22 +95,16 @@ func (d ProjectsIndexData) TechHref(tech string) string {
 
 type ProjectDetailData struct {
 	views.Meta
-	Project models.Project
-	// Prev and Next are the neighbours in catalogue order, wrapping at the
-	// ends; HasNeighbors is false when there is no other project to link to.
-	Prev, Next   models.Project
-	HasNeighbors bool
+	Project    models.Project
+	Prev, Next *models.Project
 }
 
 type UpdatesIndexData struct {
 	views.Meta
 	Updates []models.FeedEntry
 	// Total is the number of updates before the project filter.
-	Total int
-	// Project and ProjectName are the active project filter; empty means no
-	// filter.
-	Project     string
-	ProjectName string
+	Total   int
+	Project *UpdateFilter
 	// FeedHref is the Atom feed matching the filter.
 	FeedHref string
 	// Filters is one chip per project that has updates.
@@ -146,86 +155,73 @@ func selectedProjects(byUpdate []models.Project) []models.Project {
 	return selected
 }
 
-func (p Portfolio) Home(w http.ResponseWriter, r *http.Request) {
-	byUpdate := models.SortByLastUpdate(p.Projects)
-
-	now := p.now()
-	recent := 0
-	for _, project := range p.Projects {
-		for _, update := range project.Updates() {
-			if update.Within(now, models.RecentWindow) {
-				recent++
-			}
-		}
-	}
-
-	featured, hasFeatured, updates := latestUpdates(byUpdate)
-
-	p.Templates.Home.Execute(w, r, HomeData{
+func (p *Portfolio) Home(w http.ResponseWriter, r *http.Request) {
+	featured, ledger := latestUpdates(p.byUpdate)
+	p.templates.Home.Execute(w, r, HomeData{
 		Meta:        homeMeta(),
 		Featured:    featured,
-		HasFeatured: hasFeatured,
-		Updates:     updates,
-		Selected:    selectedProjects(byUpdate),
-		Total:       len(p.Projects),
-		RecentCount: recent,
-		RecentLabel: pluralize(recent, "update", "updates"),
-		Activities:  p.Activities,
+		Updates:     ledger,
+		Selected:    selectedProjects(p.byUpdate),
+		Total:       len(p.projects),
+		RecentLabel: p.recentLabel(p.now()),
+		Activities:  models.CurrentActivities(),
 	})
+}
+
+func (p *Portfolio) recentLabel(now time.Time) string {
+	n := 0
+	for _, update := range p.updates {
+		if update.Within(now, models.RecentWindow) {
+			n++
+		}
+	}
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "1 update"
+	default:
+		return strconv.Itoa(n) + " updates"
+	}
 }
 
 // latestUpdates splits projects, most recently updated first, into the
 // featured project (the newest one with a screenshot that is not this site)
 // and the ledger: the homeUpdateCount newest projects other than the featured
 // one, so a project newer than Featured (such as this site) still appears.
-func latestUpdates(byUpdate []models.Project) (featured models.Project, ok bool, ledger []models.Project) {
-	for _, project := range byUpdate {
-		if project.Slug != siteSlug && project.Thumbnail().Path != "" {
-			featured, ok = project, true
-			break
+func latestUpdates(byUpdate []models.Project) (featured *models.Project, ledger []models.Project) {
+	for i := range byUpdate {
+		project := &byUpdate[i]
+		if featured == nil && project.Slug != siteSlug && project.Thumbnail().Path != "" {
+			featured = project
+		} else if len(ledger) < homeUpdateCount {
+			ledger = append(ledger, *project)
 		}
 	}
-	for _, project := range byUpdate {
-		if len(ledger) == homeUpdateCount {
-			break
-		}
-		if ok && project.Slug == featured.Slug {
-			continue
-		}
-		ledger = append(ledger, project)
-	}
-	return featured, ok, ledger
+	return featured, ledger
 }
 
-func pluralize(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.Itoa(n) + " " + many
-}
-
-func (p Portfolio) ProjectsIndex(w http.ResponseWriter, r *http.Request) {
-	sort := sortUpdated
-	projects := models.SortByLastUpdate(p.Projects)
-	if r.URL.Query().Get("sort") == sortNewest {
+func (p *Portfolio) ProjectsIndex(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	sort, projects := sortUpdated, p.byUpdate
+	if query.Get("sort") == sortNewest {
 		sort = sortNewest
-		projects = models.SortByFirstCommit(p.Projects)
-		slices.Reverse(projects)
+		projects = p.projects
 	}
 
-	tech := strings.TrimSpace(r.URL.Query().Get("tech"))
+	tech := strings.TrimSpace(query.Get("tech"))
 	if tech != "" {
-		tech = canonicalTech(p.Projects, tech)
-		projects = slices.DeleteFunc(projects, func(project models.Project) bool {
+		tech = canonicalTech(p.projects, tech)
+		projects = slices.DeleteFunc(slices.Clone(projects), func(project models.Project) bool {
 			return !usesTech(project, tech)
 		})
 	}
 
-	p.Templates.ProjectsIndex.Execute(w, r, ProjectsIndexData{
+	p.templates.ProjectsIndex.Execute(w, r, ProjectsIndexData{
 		Meta:        projectsMeta(),
 		Projects:    projects,
 		now:         p.now(),
-		Total:       len(p.Projects),
+		Total:       len(p.projects),
 		Sort:        sort,
 		Tech:        tech,
 		UpdatedHref: projectsHref(sortUpdated, tech),
@@ -270,63 +266,35 @@ func canonicalTech(projects []models.Project, tech string) string {
 	return tech
 }
 
-func (p Portfolio) ProjectDetail(w http.ResponseWriter, r *http.Request) {
-	project, ok := p.findProject(r.PathValue("slug"))
-	if !ok {
+func (p *Portfolio) ProjectDetail(w http.ResponseWriter, r *http.Request) {
+	i := p.projectIndex(r.PathValue("slug"))
+	if i < 0 {
 		p.NotFound(w, r)
 		return
 	}
 
-	prev, next, hasNeighbors := p.neighbors(project.Slug)
-	p.Templates.ProjectDetail.Execute(w, r, ProjectDetailData{
-		Meta:         projectMeta(project),
-		Project:      project,
-		Prev:         prev,
-		Next:         next,
-		HasNeighbors: hasNeighbors,
-	})
+	project := p.projects[i]
+	data := ProjectDetailData{Meta: projectMeta(project), Project: project}
+	if n := len(p.projects); n > 1 {
+		data.Prev = &p.projects[(i+n-1)%n]
+		data.Next = &p.projects[(i+1)%n]
+	}
+	p.templates.ProjectDetail.Execute(w, r, data)
 }
 
-// neighbors returns the projects before and after slug in p.Projects order,
-// wrapping at the ends. ok is false when slug is unknown or the only project.
-func (p Portfolio) neighbors(slug string) (prev, next models.Project, ok bool) {
-	n := len(p.Projects)
-	if n < 2 {
-		return models.Project{}, models.Project{}, false
-	}
-	i := slices.IndexFunc(p.Projects, func(project models.Project) bool { return project.Slug == slug })
-	if i < 0 {
-		return models.Project{}, models.Project{}, false
-	}
-	return p.Projects[(i+n-1)%n], p.Projects[(i+1)%n], true
+func (p *Portfolio) projectIndex(slug string) int {
+	return slices.IndexFunc(p.projects, func(project models.Project) bool { return project.Slug == slug })
 }
 
 // NotFound renders the branded 404 page. It is the catch-all for unmatched
 // routes and for unknown project slugs; the page is noindex.
-func (p Portfolio) NotFound(w http.ResponseWriter, r *http.Request) {
+func (p *Portfolio) NotFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Robots-Tag", "noindex")
-	p.Templates.NotFound.ExecuteStatus(w, r, http.StatusNotFound, NotFoundData{
+	p.templates.NotFound.ExecuteStatus(w, r, http.StatusNotFound, NotFoundData{
 		Meta: views.Meta{
 			Title:       "Page not found | " + siteName,
 			Description: "That page does not exist.",
 			NoIndex:     true,
 		},
 	})
-}
-
-func (p Portfolio) findProject(slug string) (models.Project, bool) {
-	for _, project := range p.Projects {
-		if project.Slug == slug {
-			return project, true
-		}
-	}
-
-	return models.Project{}, false
-}
-
-func (p Portfolio) now() time.Time {
-	if p.Now != nil {
-		return p.Now()
-	}
-	return time.Now()
 }

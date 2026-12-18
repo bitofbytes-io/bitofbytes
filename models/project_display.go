@@ -13,10 +13,7 @@ import (
 // not a calendar month.
 const RecentWindow = 30 * 24 * time.Hour
 
-const (
-	lastUpdateLayout  = "January 2, 2006"
-	firstCommitLayout = "2006-01-02"
-)
+const lastUpdateLayout = "January 2, 2006"
 
 // UpdatedOn is LastUpdate as a date, or the zero time when it cannot be parsed.
 func (p Project) UpdatedOn() time.Time {
@@ -26,7 +23,7 @@ func (p Project) UpdatedOn() time.Time {
 
 // StartedOn is FirstCommitDate as a date, or the zero time when it cannot be parsed.
 func (p Project) StartedOn() time.Time {
-	t, _ := time.Parse(firstCommitLayout, p.FirstCommitDate)
+	t, _ := time.Parse(time.DateOnly, p.FirstCommitDate)
 	return t
 }
 
@@ -114,12 +111,15 @@ func SortByLastUpdate(projects []Project) []Project {
 	return sorted
 }
 
-// SortByFirstCommit returns a copy of projects, the earliest started first.
-func SortByFirstCommit(projects []Project) []Project {
+// ByFirstCommit returns a read-only view, newest first, preserving ties.
+// The production catalogue already has this order.
+func ByFirstCommit(projects []Project) []Project {
+	newest := func(a, b Project) int { return cmp.Compare(b.FirstCommitDate, a.FirstCommitDate) }
+	if slices.IsSortedFunc(projects, newest) {
+		return projects
+	}
 	sorted := slices.Clone(projects)
-	slices.SortStableFunc(sorted, func(a, b Project) int {
-		return cmp.Compare(a.FirstCommitDate, b.FirstCommitDate)
-	})
+	slices.SortStableFunc(sorted, newest)
 	return sorted
 }
 

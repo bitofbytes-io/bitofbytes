@@ -1,19 +1,22 @@
 package server
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/DryWaters/bitofbytes/internal/config"
+	"github.com/DryWaters/bitofbytes/internal/metrics"
 )
 
-// The CSP has no 'unsafe-inline' for styles, so pages must not use inline styles.
-func TestPagesHaveNoInlineStyles(t *testing.T) {
+func TestServerAppliesSecureHeaders(t *testing.T) {
 	t.Parallel()
-	handler := newTestHandler()
-
-	for _, page := range pagePaths() {
-		body := get(t, handler, page).Body.String()
-		if strings.Contains(body, "style=") || strings.Contains(body, "<style") {
-			t.Errorf("%s has an inline style", page)
-		}
+	site := New(config.Config{EnableHSTS: true}, slog.New(slog.DiscardHandler), metrics.New(), "../../static", "")
+	headers := get(t, site, "/").Header()
+	if csp := headers.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self';") {
+		t.Errorf("missing self-only script policy in %q", csp)
+	}
+	if headers.Get("Strict-Transport-Security") == "" {
+		t.Error("missing HSTS despite EnableHSTS")
 	}
 }

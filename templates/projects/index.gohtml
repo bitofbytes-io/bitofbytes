@@ -25,8 +25,9 @@
         {{ end }}
         {{ range .Projects }}
         <article class="nc-row">
-            {{ if .Thumbnail.Path }}
-            <img class="nc-thumb" src="{{ .Thumbnail.Path }}" alt="{{ .Thumbnail.Alt }}" loading="lazy">
+            {{ $thumb := .Thumbnail }}
+            {{ if $thumb.Path }}
+            <img class="nc-thumb" src="{{ $thumb.Path }}" alt="{{ $thumb.Alt }}" loading="lazy">
             {{ else }}
             <div class="nc-thumb nc-thumb--empty" aria-hidden="true">{{ .Name }}</div>
             {{ end }}

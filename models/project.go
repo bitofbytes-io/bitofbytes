@@ -1,10 +1,5 @@
 package models
 
-import (
-	"cmp"
-	"slices"
-)
-
 type Project struct {
 	Slug    string
 	Name    string
@@ -427,9 +422,5 @@ func Projects() []Project {
 		},
 	}
 
-	slices.SortFunc(projects, func(a, b Project) int {
-		return cmp.Compare(b.FirstCommitDate, a.FirstCommitDate)
-	})
-
-	return projects
+	return ByFirstCommit(projects)
 }

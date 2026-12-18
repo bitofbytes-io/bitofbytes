@@ -12,7 +12,7 @@ func TestRingOverwritesOldestWhenFull(t *testing.T) {
 	for i := range historyCapacity + 2 {
 		r.add(now, i >= 2)
 	}
-	if up, total := r.count(now, uptimeWindow); up != historyCapacity || total != historyCapacity {
+	if up, total := r.count(now); up != historyCapacity || total != historyCapacity {
 		t.Fatalf("up=%d total=%d want %d successes", up, total, historyCapacity)
 	}
 }
@@ -26,7 +26,7 @@ func TestRingCountWindow(t *testing.T) {
 	r.add(now.Add(-time.Hour), false)
 	r.add(now, true)                  // taken now: inside
 	r.add(now.Add(time.Second), true) // clock went backwards: ignored
-	if up, total := r.count(now, uptimeWindow); up != 2 || total != 3 {
+	if up, total := r.count(now); up != 2 || total != 3 {
 		t.Fatalf("up=%d total=%d want 2 of 3", up, total)
 	}
 }
@@ -87,7 +87,7 @@ func TestHistoryKeepsEverySampleInWindowWithJitter(t *testing.T) {
 	for i := 1; i <= polls; i++ {
 		r.add(start.Add(time.Duration(i)*(uptimeWindow-4*time.Second)/polls), true)
 	}
-	up, total := r.count(now, uptimeWindow)
+	up, total := r.count(now)
 	if total != polls+1 || up != polls {
 		t.Fatalf("up=%d total=%d want %d of %d: the early failure was dropped", up, total, polls, polls+1)
 	}

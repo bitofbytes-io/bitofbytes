@@ -36,14 +36,14 @@ func (r *ring) add(at time.Time, up bool) {
 	}
 }
 
-// count returns how many samples taken within window up to now were up and how
-// many there were in total. Older samples and ones dated after now are ignored.
-func (r *ring) count(now time.Time, window time.Duration) (up, total int) {
+// count returns successful and total checks in the window ending at now.
+// Ignore older samples and samples dated after now.
+func (r *ring) count(now time.Time) (up, total int) {
 	n := r.next
 	if r.full {
 		n = len(r.samples)
 	}
-	cutoff := now.Add(-window)
+	cutoff := now.Add(-uptimeWindow)
 	for _, s := range r.samples[:n] {
 		if s.at.After(cutoff) && !s.at.After(now) {
 			total++
