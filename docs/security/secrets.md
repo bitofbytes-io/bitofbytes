@@ -27,10 +27,3 @@ The application requires the following environment variables at runtime:
 Swarm services should set these through `--env` flags or their compose
 equivalents. The Dockerfile defaults `SERVER_ADDRESS=:3000` and
 `CSRF_SECURE=true`.
-
-## Upgrading from the CSRF key
-
-Earlier versions required a `csrf_key` Docker Swarm secret (or `CSRF_KEY` /
-`CSRF_KEY_FILE`). Those values are now ignored. Existing deployments keep working
-with the secret still mounted; remove it from the stack and run
-`docker secret rm csrf_key` whenever convenient.
