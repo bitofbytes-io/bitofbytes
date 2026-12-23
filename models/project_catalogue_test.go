@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestProjectCatalogue(t *testing.T) {
@@ -29,7 +28,7 @@ func TestProjectCatalogue(t *testing.T) {
 		}
 		seen[p.Slug] = i
 
-		if i > 0 && p.FirstCommitDate > projects[i-1].FirstCommitDate {
+		if i > 0 && p.FirstCommitDate.After(projects[i-1].FirstCommitDate) {
 			prev := projects[i-1]
 			t.Errorf("%s (%s) should come before %s (%s)", p.Slug, p.FirstCommitDate, prev.Slug, prev.FirstCommitDate)
 		}
@@ -47,27 +46,19 @@ func TestProjectCatalogue(t *testing.T) {
 
 func checkHistory(t *testing.T, p Project) {
 	t.Helper()
-	started := p.StartedOn()
-	if started.IsZero() || started.Format(time.DateOnly) != p.FirstCommitDate {
-		t.Errorf("%s: invalid FirstCommitDate %q, want %q", p.Slug, p.FirstCommitDate, time.DateOnly)
+	if p.FirstCommitDate.IsZero() {
+		t.Errorf("%s has no first commit date", p.Slug)
 	}
-	newer := p.UpdatedOn()
-	if newer.IsZero() || newer.Format(lastUpdateLayout) != p.LastUpdate {
-		t.Errorf("%s: invalid LastUpdate %q, want %q", p.Slug, p.LastUpdate, lastUpdateLayout)
+	if len(p.Updates) < 1 || len(p.Updates) > 3 {
+		t.Errorf("%s has %d updates, want 1 to 3", p.Slug, len(p.Updates))
 	}
-	if len(p.PreviousUpdates) > 2 {
-		t.Errorf("%s has %d previous updates, want at most 2", p.Slug, len(p.PreviousUpdates))
-	}
-	for j, update := range p.PreviousUpdates {
-		date, err := time.Parse(lastUpdateLayout, update.Date)
-		if err != nil || date.Format(lastUpdateLayout) != update.Date {
-			t.Errorf("%s: invalid PreviousUpdates[%d].Date %q, want %q", p.Slug, j, update.Date, lastUpdateLayout)
-			continue
+	for i, update := range p.Updates {
+		if update.Date.IsZero() {
+			t.Errorf("%s: Updates[%d] has no date", p.Slug, i)
 		}
-		if date.After(newer) {
-			t.Errorf("%s history date %q is newer than %s", p.Slug, update.Date, newer.Format(lastUpdateLayout))
+		if i > 0 && update.Date.After(p.Updates[i-1].Date) {
+			t.Errorf("%s history date %s is newer than %s", p.Slug, update.Date, p.Updates[i-1].Date)
 		}
-		newer = date
 	}
 }
 
@@ -104,8 +95,8 @@ func checkScreenshots(t *testing.T, static fs.FS, p Project) {
 
 func checkProjectCopy(t *testing.T, p Project) {
 	t.Helper()
-	fields := slices.Concat([]string{p.Name, p.Summary, p.Tagline, p.Notes}, p.Highlights, p.Paragraphs, p.Tech)
-	for _, update := range p.PreviousUpdates {
+	fields := slices.Concat([]string{p.Name, p.Summary, p.Tagline}, p.Highlights, p.Paragraphs, p.Tech)
+	for _, update := range p.Updates {
 		fields = append(fields, update.Note)
 	}
 	for _, shot := range p.Screenshots {

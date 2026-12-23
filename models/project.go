@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 type Project struct {
 	Slug    string
 	Name    string
@@ -9,11 +11,9 @@ type Project struct {
 	LiveURL string
 	// HealthURL is the public endpoint the /status page polls.
 	HealthURL       string
-	LastUpdate      string
-	FirstCommitDate string
-	Notes           string
-	// PreviousUpdates holds up to two older update notes, newest first.
-	PreviousUpdates []ProjectUpdate
+	FirstCommitDate time.Time
+	// Updates holds one to three dated notes, newest first.
+	Updates []ProjectUpdate
 	// Hobby ties a project to one of the hobbies on the home page ("piano" or
 	// "videogames"); it sets the eyebrow on the project's detail page.
 	Hobby       string
@@ -24,7 +24,7 @@ type Project struct {
 }
 
 type ProjectUpdate struct {
-	Date string
+	Date time.Time
 	Note string
 }
 
@@ -34,6 +34,11 @@ type ProjectScreenshot struct {
 	Path  string
 	Alt   string
 	Note  string
+}
+
+// Date returns a catalogue date at midnight UTC.
+func Date(year int, month time.Month, day int) time.Time {
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
 
 func Projects() []Project {
@@ -46,12 +51,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/carma",
 			LiveURL:         "https://carma.bitofbytes.io",
 			HealthURL:       "https://carma.bitofbytes.io/health",
-			LastUpdate:      "December 14, 2026",
-			FirstCommitDate: "2026-07-31",
-			Notes:           "Keeps the year and mileage on a vehicle form when another field is rejected, so fixing the name does not erase them. A photo that cannot be read shows an error and leaves the vehicle unchanged.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 1, 2026", Note: "Adds a Next 12 months forecast on the garage dashboard, listing each vehicle's expected services with a date and an estimated cost, plus a total. A record dated in the future no longer changes the current mileage or reminders until that date."},
-				{Date: "November 30, 2026", Note: "Shows cost per mile on the vehicle page for the last 12 months and all time, each with the spend and mileage behind that figure."},
+			FirstCommitDate: Date(2026, 7, 31),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 14), Note: "Keeps the year and mileage on a vehicle form when another field is rejected, so fixing the name does not erase them. A photo that cannot be read shows an error and leaves the vehicle unchanged."},
+				{Date: Date(2026, 12, 1), Note: "Adds a Next 12 months forecast on the garage dashboard, listing each vehicle's expected services with a date and an estimated cost, plus a total. A record dated in the future no longer changes the current mileage or reminders until that date."},
+				{Date: Date(2026, 11, 30), Note: "Shows cost per mile on the vehicle page for the last 12 months and all time, each with the spend and mileage behind that figure."},
 			},
 			Tech: []string{
 				"Go",
@@ -94,12 +98,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/noted",
 			LiveURL:         "https://noted.bitofbytes.io",
 			HealthURL:       "https://noted.bitofbytes.io/api/health",
-			LastUpdate:      "December 18, 2026",
-			FirstCommitDate: "2026-07-13",
-			Notes:           "Library search matches an opus number written in more than one way and highlights the matching part. Prepare keeps unsaved page edits while a save or reload is still finishing.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 14, 2026", Note: "Replacing a page in Prepare stays on that page, and Undo remains after the last page is removed. Reloading a draft clears the old selection and Undo history, and a favorite stays put when a status change fails."},
-				{Date: "November 23, 2026", Note: "Adds a Half turn layout in page mode. Each turn moves half a page and the next one finishes it, and that choice stays on the device."},
+			FirstCommitDate: Date(2026, 7, 13),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 18), Note: "Library search matches an opus number written in more than one way and highlights the matching part. Prepare keeps unsaved page edits while a save or reload is still finishing."},
+				{Date: Date(2026, 12, 14), Note: "Replacing a page in Prepare stays on that page, and Undo remains after the last page is removed. Reloading a draft clears the old selection and Undo history, and a favorite stays put when a status change fails."},
+				{Date: Date(2026, 11, 23), Note: "Adds a Half turn layout in page mode. Each turn moves half a page and the next one finishes it, and that choice stays on the device."},
 			},
 			Hobby: "piano",
 			Tech: []string{
@@ -145,12 +148,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/dined",
 			LiveURL:         "https://dined.bitofbytes.io",
 			HealthURL:       "https://dined.bitofbytes.io/health",
-			LastUpdate:      "December 18, 2026",
-			FirstCommitDate: "2026-05-10",
-			Notes:           "A rejected restaurant or visit edit keeps what you typed. Changing the address keeps the Google place you chose, and a save for a closed place explains why it did not go through.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 13, 2026", Note: "Search matches a place's name, address, city, category, and tags. The log page can find a place on Google or from a Maps link, and a restaurant you typed in can be linked to that place."},
-				{Date: "November 23, 2026", Note: "Lets you add a restaurant to Want to Try by pasting a Google Maps link. The save form fills in the place, and a link that does not lead to a place shows an error and keeps what you pasted."},
+			FirstCommitDate: Date(2026, 5, 10),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 18), Note: "A rejected restaurant or visit edit keeps what you typed. Changing the address keeps the Google place you chose, and a save for a closed place explains why it did not go through."},
+				{Date: Date(2026, 12, 13), Note: "Search matches a place's name, address, city, category, and tags. The log page can find a place on Google or from a Maps link, and a restaurant you typed in can be linked to that place."},
+				{Date: Date(2026, 11, 23), Note: "Lets you add a restaurant to Want to Try by pasting a Google Maps link. The save form fills in the place, and a link that does not lead to a place shows an error and keeps what you pasted."},
 			},
 			Tech: []string{
 				"Go",
@@ -192,12 +194,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/permitpal",
 			LiveURL:         "https://permitpal.bitofbytes.io",
 			HealthURL:       "https://permitpal.bitofbytes.io/health",
-			LastUpdate:      "December 18, 2026",
-			FirstCommitDate: "2026-05-01",
-			Notes:           "Dashboard saves work without JavaScript, keep what you typed when a value is rejected, and no longer drop a skill rating when two saves overlap. An empty hour field is rejected; enter 0 to clear the hours.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 14, 2026", Note: "A road-test readiness link to a skill hidden by the current filter shows every skill and scrolls to that row."},
-				{Date: "November 16, 2026", Note: "Uses a dark palette when the device prefers dark colors, and shows badges for 10, 30, 45, and 60 total hours and for finishing the night hours. You can save a road-test appointment, and the page counts down to that date and warns when it falls before the permit hold ends or the hours are likely to come up short."},
+			FirstCommitDate: Date(2026, 5, 1),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 18), Note: "Dashboard saves work without JavaScript, keep what you typed when a value is rejected, and no longer drop a skill rating when two saves overlap. An empty hour field is rejected; enter 0 to clear the hours."},
+				{Date: Date(2026, 12, 14), Note: "A road-test readiness link to a skill hidden by the current filter shows every skill and scrolls to that row."},
+				{Date: Date(2026, 11, 16), Note: "Uses a dark palette when the device prefers dark colors, and shows badges for 10, 30, 45, and 60 total hours and for finishing the night hours. You can save a road-test appointment, and the page counts down to that date and warns when it falls before the permit hold ends or the hours are likely to come up short."},
 			},
 			Tech: []string{
 				"Go",
@@ -239,12 +240,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/learnd",
 			LiveURL:         "https://learnd.bitofbytes.io",
 			HealthURL:       "https://learnd.bitofbytes.io/health",
-			LastUpdate:      "December 18, 2026",
-			FirstCommitDate: "2026-01-02",
-			Notes:           "Saving a link that is already in the journal asks before adding another copy, and the dashboard updates an entry in place as its status changes. A failed summary refresh keeps the text you typed.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 16, 2026", Note: "Lets you record when you watched or listened, separate from when you saved the entry, and uses that date on the dashboard and in reports. You can preview a YouTube watch history and then import it, keeping repeat watches and skipping entries that do not fit."},
-				{Date: "November 11, 2026", Note: "Tells you when a saved resource could not be filled in or summarized, lets you show just those entries, and retries them together. A failed summary is marked on its entry."},
+			FirstCommitDate: Date(2026, 1, 2),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 18), Note: "Saving a link that is already in the journal asks before adding another copy, and the dashboard updates an entry in place as its status changes. A failed summary refresh keeps the text you typed."},
+				{Date: Date(2026, 12, 16), Note: "Lets you record when you watched or listened, separate from when you saved the entry, and uses that date on the dashboard and in reports. You can preview a YouTube watch history and then import it, keeping repeat watches and skipping entries that do not fit."},
+				{Date: Date(2026, 11, 11), Note: "Tells you when a saved resource could not be filled in or summarized, lets you show just those entries, and retries them together. A failed summary is marked on its entry."},
 			},
 			Tech: []string{
 				"Go",
@@ -287,12 +287,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/dejaview",
 			LiveURL:         "https://dejaview.bitofbytes.io",
 			HealthURL:       "https://dejaview.bitofbytes.io/health",
-			LastUpdate:      "December 18, 2026",
-			FirstCommitDate: "2026-01-04",
-			Notes:           "Signing in after a failed attempt still opens the page you asked for. Moving a movie saves only the drop you complete, and canceling the drag puts the list back.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 14, 2026", Note: "Deleting a movie returns you to the collection. Saving a rating leaves scores you did not change, including another person's rating on a page you already had open."},
-				{Date: "November 18, 2026", Note: "Adds Picks Over Time to the Trophy Room, showing the movies added each month for the last 12 months and who picked them."},
+			FirstCommitDate: Date(2026, 1, 4),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 18), Note: "Signing in after a failed attempt still opens the page you asked for. Moving a movie saves only the drop you complete, and canceling the drag puts the list back."},
+				{Date: Date(2026, 12, 14), Note: "Deleting a movie returns you to the collection. Saving a rating leaves scores you did not change, including another person's rating on a page you already had open."},
+				{Date: Date(2026, 11, 18), Note: "Adds Picks Over Time to the Trophy Room, showing the movies added each month for the last 12 months and who picked them."},
 			},
 			Tech: []string{
 				"Go",
@@ -333,12 +332,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/bitofbytes",
 			LiveURL:         "https://www.bitofbytes.io",
 			HealthURL:       "https://bitofbytes.io/health",
-			LastUpdate:      "December 14, 2026",
-			FirstCommitDate: "2024-06-29",
-			Notes:           "Adds a playable two-octave piano on the home page. Notes hold until you let go, the keys follow reduced motion, and screenshot captions stay readable in light colors.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "November 19, 2026", Note: "Adds previous and next links on each project page, and the status page shows uptime over the last 24 hours. The updates page can show a single project, and each project has its own update feed."},
-				{Date: "November 18, 2026", Note: "Shows a page in the site's design when an address does not match anything, with links to home, projects, and updates."},
+			FirstCommitDate: Date(2024, 6, 29),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 14), Note: "Adds a playable two-octave piano on the home page. Notes hold until you let go, the keys follow reduced motion, and screenshot captions stay readable in light colors."},
+				{Date: Date(2026, 11, 19), Note: "Adds previous and next links on each project page, and the status page shows uptime over the last 24 hours. The updates page can show a single project, and each project has its own update feed."},
+				{Date: Date(2026, 11, 18), Note: "Shows a page in the site's design when an address does not match anything, with links to home, projects, and updates."},
 			},
 			Tech: []string{
 				"Go",
@@ -378,12 +376,11 @@ func Projects() []Project {
 			RepoURL:         "https://github.com/bitofbytes-io/anthology",
 			LiveURL:         "https://anthology.bitofbytes.io",
 			HealthURL:       "https://anthology.bitofbytes.io/api/health",
-			LastUpdate:      "December 15, 2026",
-			FirstCommitDate: "2025-10-30",
-			Notes:           "Assigning an item to a shelf no longer leaves it on two shelves when two assignments happen together.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "December 14, 2026", Note: "The alphabet index follows the shelf filter, clearing a book's genre stays cleared, and Enter or Space opens a volume in a series. Overlapping edits to the same item no longer drop one of the changes."},
-				{Date: "October 8, 2026", Note: "Added a CSV import preview with duplicate checks and explicit save, and improved book lookup using either ISBN format."},
+			FirstCommitDate: Date(2025, 10, 30),
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 15), Note: "Assigning an item to a shelf no longer leaves it on two shelves when two assignments happen together."},
+				{Date: Date(2026, 12, 14), Note: "The alphabet index follows the shelf filter, clearing a book's genre stays cleared, and Enter or Space opens a volume in a series. Overlapping edits to the same item no longer drop one of the changes."},
+				{Date: Date(2026, 10, 8), Note: "Added a CSV import preview with duplicate checks and explicit save, and improved book lookup using either ISBN format."},
 			},
 			Hobby: "videogames",
 			Tech: []string{

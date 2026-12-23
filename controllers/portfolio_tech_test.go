@@ -16,10 +16,30 @@ import (
 // Declaration order differs from both sort orders.
 func sampleProjects() []models.Project {
 	return []models.Project{
-		{Slug: "noted", Name: "Noted", FirstCommitDate: "2026-07-13", LastUpdate: "July 26, 2026", Tech: []string{"Go", "PostgreSQL"}},
-		{Slug: "carma", Name: "Carma", FirstCommitDate: "2026-07-31", LastUpdate: "August 3, 2026", Tech: []string{"Go", "HTMX", "Google OIDC"}},
-		{Slug: "site", Name: "Site", FirstCommitDate: "2024-06-29", LastUpdate: "September 14, 2026", Tech: []string{"Go", "Templ"}},
-		{Slug: "dined", Name: "Dined", FirstCommitDate: "2026-05-10", LastUpdate: "September 6, 2026", Tech: []string{"Go", "htmx"}},
+		{
+			Slug: "noted", Name: "Noted",
+			FirstCommitDate: models.Date(2026, 7, 13),
+			Updates:         []models.ProjectUpdate{{Date: models.Date(2026, 7, 26)}},
+			Tech:            []string{"Go", "PostgreSQL"},
+		},
+		{
+			Slug: "carma", Name: "Carma",
+			FirstCommitDate: models.Date(2026, 7, 31),
+			Updates:         []models.ProjectUpdate{{Date: models.Date(2026, 8, 3)}},
+			Tech:            []string{"Go", "HTMX", "Google OIDC"},
+		},
+		{
+			Slug: "site", Name: "Site",
+			FirstCommitDate: models.Date(2024, 6, 29),
+			Updates:         []models.ProjectUpdate{{Date: models.Date(2026, 9, 14)}},
+			Tech:            []string{"Go", "Templ"},
+		},
+		{
+			Slug: "dined", Name: "Dined",
+			FirstCommitDate: models.Date(2026, 5, 10),
+			Updates:         []models.ProjectUpdate{{Date: models.Date(2026, 9, 6)}},
+			Tech:            []string{"Go", "htmx"},
+		},
 	}
 }
 

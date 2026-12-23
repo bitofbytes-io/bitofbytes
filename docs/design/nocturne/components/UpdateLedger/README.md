@@ -5,9 +5,9 @@ The Home page's "Latest updates" section: one Featured update with a live screen
 ## What the consumer provides
 
 - **Featured update**: the most recently updated project that has a screenshot and is not this site itself (the home page never features a screenshot of itself). Its thumbnail path and alt text, name, short date ("Sep 6"), tagline and latest note.
-- **Update ledger**: the three newest projects by `LastUpdate` other than the featured one, newest first. A project newer than the featured one (BitOfBytes, usually) still appears here.
+- **Update ledger**: the three newest projects by `Updates[0].Date` other than the featured one, newest first. A project newer than the featured one (BitOfBytes, usually) still appears here.
 - The recent count for the eyebrow: every update (latest and previous, across all projects) within the rolling 30-day `RecentWindow`, not the calendar month. "1 update" or "N updates"; omit the count when zero.
-- The featured update and each ledger row render the project's `Notes` directly.
+- The featured update and each ledger row render the project's `Updates[0].Note` directly.
 
 ## Markup
 

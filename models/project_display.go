@@ -1,7 +1,6 @@
 package models
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -13,18 +12,17 @@ import (
 // not a calendar month.
 const RecentWindow = 30 * 24 * time.Hour
 
-const lastUpdateLayout = "January 2, 2006"
-
-// UpdatedOn is LastUpdate as a date, or the zero time when it cannot be parsed.
-func (p Project) UpdatedOn() time.Time {
-	t, _ := time.Parse(lastUpdateLayout, p.LastUpdate)
-	return t
+// LatestUpdate returns the first update, or the zero value for an empty history.
+func (p Project) LatestUpdate() ProjectUpdate {
+	if len(p.Updates) == 0 {
+		return ProjectUpdate{}
+	}
+	return p.Updates[0]
 }
 
-// StartedOn is FirstCommitDate as a date, or the zero time when it cannot be parsed.
-func (p Project) StartedOn() time.Time {
-	t, _ := time.Parse(time.DateOnly, p.FirstCommitDate)
-	return t
+// UpdatedOn is the date of the latest update.
+func (p Project) UpdatedOn() time.Time {
+	return p.LatestUpdate().Date
 }
 
 // UpdatedWithin reports whether the last update falls within d before now.
@@ -37,24 +35,24 @@ func within(t, now time.Time, d time.Duration) bool {
 	return !t.IsZero() && !t.After(now) && now.Sub(t) <= d
 }
 
-// UpdatedShort is the last update as "Sep 6".
-func (p Project) UpdatedShort() string {
-	return formatOr(p.UpdatedOn(), "Jan 2", p.LastUpdate)
+// DateShort is the update date as "Sep 6".
+func (u ProjectUpdate) DateShort() string {
+	return u.Date.Format("Jan 2")
 }
 
-// UpdatedLong is the last update as "Sep 6, 2026".
-func (p Project) UpdatedLong() string {
-	return formatOr(p.UpdatedOn(), "Jan 2, 2006", p.LastUpdate)
+// DateLong is the update date as "Sep 6, 2026".
+func (u ProjectUpdate) DateLong() string {
+	return u.Date.Format("Jan 2, 2006")
 }
 
 // StartedLong is the first commit as "Jul 13, 2026".
 func (p Project) StartedLong() string {
-	return formatOr(p.StartedOn(), "Jan 2, 2006", p.FirstCommitDate)
+	return p.FirstCommitDate.Format("Jan 2, 2006")
 }
 
 // StartedMonth is the first commit as "Jul 2026".
 func (p Project) StartedMonth() string {
-	return formatOr(p.StartedOn(), "Jan 2006", p.FirstCommitDate)
+	return p.FirstCommitDate.Format("Jan 2006")
 }
 
 // HeroImage lets detail pages feature a different view from the list thumbnail.
@@ -67,18 +65,9 @@ func (p Project) HeroImage() ProjectScreenshot {
 	return p.Thumbnail()
 }
 
-// TimelineUpdates returns the latest update followed by at most two older ones.
+// TimelineUpdates returns up to three updates for the detail page.
 func (p Project) TimelineUpdates() []ProjectUpdate {
-	updates := make([]ProjectUpdate, 0, 1+min(len(p.PreviousUpdates), 2))
-	updates = append(updates, ProjectUpdate{Date: p.UpdatedLong(), Note: p.Notes})
-	for _, update := range p.PreviousUpdates[:min(len(p.PreviousUpdates), 2)] {
-		date, err := time.Parse(lastUpdateLayout, update.Date)
-		if err == nil {
-			update.Date = date.Format("Jan 2, 2006")
-		}
-		updates = append(updates, update)
-	}
-	return updates
+	return p.Updates[:min(len(p.Updates), 3)]
 }
 
 // Thumbnail is the first screenshot that has an image, or a zero value.
@@ -114,18 +103,11 @@ func SortByLastUpdate(projects []Project) []Project {
 // ByFirstCommit returns a read-only view, newest first, preserving ties.
 // The production catalogue already has this order.
 func ByFirstCommit(projects []Project) []Project {
-	newest := func(a, b Project) int { return cmp.Compare(b.FirstCommitDate, a.FirstCommitDate) }
+	newest := func(a, b Project) int { return b.FirstCommitDate.Compare(a.FirstCommitDate) }
 	if slices.IsSortedFunc(projects, newest) {
 		return projects
 	}
 	sorted := slices.Clone(projects)
 	slices.SortStableFunc(sorted, newest)
 	return sorted
-}
-
-func formatOr(t time.Time, layout, fallback string) string {
-	if t.IsZero() {
-		return fallback
-	}
-	return t.Format(layout)
 }
