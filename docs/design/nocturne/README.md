@@ -6,7 +6,7 @@ Midnight Counterpoint is the current design for Daniel Waters’ portfolio. The 
 
 - [Live styles](../../../static/styles.css) define both color schemes, type, layout and components. The site serves this file directly. Keep [tokens.json](tokens.json) in sync.
 - [Components](components/) includes static specimens. Run the Go site for the working keyboard, filters and viewer. The [Home](../../../static/projects/bitofbytes/home.webp) and [Projects](../../../static/projects/bitofbytes/projects.webp) previews are 1280 × 900 WebP captures.
-- The [original system](https://claude.ai/artifact/3K9kPLTfxgeoVsRgiZH2ie), [page designs](https://claude.ai/artifact/MyWmR2h4hcnTgwGSB6kbBG), [earlier keyboard](https://claude.ai/artifact/9xLLZe6GRGPad5WcedBekm) and [canvas exports](mockups/) are historical references.
+- The [original system](https://claude.ai/artifact/3K9kPLTfxgeoVsRgiZH2ie), [page designs](https://claude.ai/artifact/MyWmR2h4hcnTgwGSB6kbBG) and [earlier keyboard](https://claude.ai/artifact/9xLLZe6GRGPad5WcedBekm) are historical references.
 
 ## Content fundamentals
 
