@@ -221,7 +221,7 @@ func TestProjectDetails(t *testing.T) {
 				updates := project.TimelineUpdates()
 				rows := timelineRows(t, body, len(updates))
 				for i, update := range updates {
-					if !strings.Contains(rows[i], `class="nc-timeline__date">`+update.Date) ||
+					if !strings.Contains(rows[i], `class="nc-timeline__date">`+update.Date.Format("Jan 2, 2006")) ||
 						!strings.Contains(rows[i], `class="nc-timeline__text">`+update.Note+`</span>`) {
 						t.Errorf("row %d missing %s %q", i, update.Date, update.Note)
 					}
@@ -234,7 +234,7 @@ func TestProjectDetails(t *testing.T) {
 			next := projects[(i+1)%len(projects)]
 			prop := ` data-umami-event-project="` + project.Slug + `"`
 			want := []string{
-				`data-route="projects"`, project.Name, project.Tagline, project.UpdatedLong(), project.StartedLong(),
+				`data-route="projects"`, project.Name, project.Tagline, project.LatestUpdate().DateLong(), project.StartedLong(),
 				`href="` + project.RepoURL + `" data-umami-event="repo-click"` + prop,
 				`href="` + project.LiveURL + `" data-umami-event="live-click"` + prop,
 				`href="/projects/` + project.Slug + `/feed.xml" type="application/atom+xml">Atom feed`,

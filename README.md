@@ -123,7 +123,9 @@ Each page renders its own title, description, canonical URL, Open Graph and Twit
 
 ### Updates and Atom feed
 
-Each project's `LastUpdate`/`Notes` and `PreviousUpdates` form a dated changelog. The server calls `models.UpdatesOf(projects)` once at startup. The HTML changelog and Atom feeds share these entries in newest-first order.
+Each project's `Updates` slice holds one to three `ProjectUpdate` entries, newest first. Use `Date(year, month, day)` for both `FirstCommitDate` and each update's `Date` (midnight UTC). For a refresh, prepend the new entry, or edit the existing `Note` for the same day. Keep the three most recent entries.
+
+The server calls `models.UpdatesOf(projects)` once at startup. The HTML changelog and Atom feeds share these entries in newest-first order.
 
 - `/updates` is the HTML changelog, linked from "See all updates" on the home page.
 - `/feed.xml` is the same list as an Atom feed (`application/atom+xml`, cached for an hour). Each entry's ID is `tag:bitofbytes.io,<YYYY-MM-DD>:<slug>`, so keep at most one update per project per day. Every page advertises it with `<link rel="alternate">` and a footer "Subscribe" link.

@@ -19,9 +19,8 @@ func TestHomepageEscapesProjectContent(t *testing.T) {
 	portfolio := NewPortfolio([]models.Project{{
 		Slug:            "example",
 		Name:            `A "quoted" <b>project</b>`,
-		Notes:           `Added <script>alert("unsafe")</script> & more.`,
-		LastUpdate:      "September 6, 2026",
-		FirstCommitDate: "2026-01-02",
+		Updates:         []models.ProjectUpdate{{Date: models.Date(2026, 9, 6), Note: `Added <script>alert("unsafe")</script> & more.`}},
+		FirstCommitDate: models.Date(2026, 1, 2),
 	}}, PortfolioTemplates{Home: page})
 	portfolio.now = fixedNow
 	rr := httptest.NewRecorder()
@@ -72,10 +71,12 @@ func TestHomeChangelog(t *testing.T) {
 	t.Parallel()
 	page := views.Must(views.ParseFS("", templates.FS, "home/index.gohtml", "base.gohtml"))
 	projects := []models.Project{
-		{Slug: "older", LastUpdate: "August 1, 2026"},
-		{Slug: "noted", LastUpdate: "September 6, 2026"},
-		{Slug: "carma", LastUpdate: "September 20, 2026", PreviousUpdates: []models.ProjectUpdate{
-			{Date: "September 1, 2026"}, {Date: "August 1, 2026"},
+		{Slug: "older", Updates: []models.ProjectUpdate{{Date: models.Date(2026, 8, 1)}}},
+		{Slug: "noted", Updates: []models.ProjectUpdate{{Date: models.Date(2026, 9, 6)}}},
+		{Slug: "carma", Updates: []models.ProjectUpdate{
+			{Date: models.Date(2026, 9, 20)},
+			{Date: models.Date(2026, 9, 1)},
+			{Date: models.Date(2026, 8, 1)},
 		}},
 	}
 	for _, tc := range []struct {
@@ -127,9 +128,8 @@ func TestSingleProjectWithoutScreenshotsOrLiveSite(t *testing.T) {
 		Slug:            "bare",
 		Name:            "Bare",
 		RepoURL:         "https://github.com/bitofbytes-io/bare",
-		Notes:           "Shipped the first version.",
-		LastUpdate:      "September 6, 2026",
-		FirstCommitDate: "2026-09-01",
+		Updates:         []models.ProjectUpdate{{Date: models.Date(2026, 9, 6), Note: "Shipped the first version."}},
+		FirstCommitDate: models.Date(2026, 9, 1),
 	}}, PortfolioTemplates{ProjectDetail: page})
 	req := httptest.NewRequest(http.MethodGet, "/projects/bare", nil)
 	req.SetPathValue("slug", "bare")

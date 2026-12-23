@@ -66,17 +66,17 @@
                 {{ $thumb := .Thumbnail }}
                 <img class="nc-featured__shot" src="{{ $thumb.Path }}" alt="{{ $thumb.Alt }}" width="520" height="390" loading="lazy">
                 <span class="nc-featured__meta">
-                    <span class="nc-featured__head"><span class="nc-featured__name">{{ .Name }}</span><span class="nc-featured__date">{{ .UpdatedShort }}</span></span>
+                    <span class="nc-featured__head"><span class="nc-featured__name">{{ .Name }}</span><span class="nc-featured__date">{{ .LatestUpdate.DateShort }}</span></span>
                     <span class="nc-featured__tagline">{{ .Tagline }}</span>
-                    <span class="nc-featured__note">{{ .Notes }}</span>
+                    <span class="nc-featured__note">{{ .LatestUpdate.Note }}</span>
                 </span>
             </a>
             {{ end }}
             <div class="nc-ledger">
                 {{ range .Updates }}
                 <a class="nc-ledger__row" href="/projects/{{ .Slug }}">
-                    <span class="nc-ledger__date">{{ .UpdatedShort }}</span>
-                    <span class="nc-ledger__body"><span class="nc-ledger__name">{{ .Name }}</span><span class="nc-ledger__note">{{ .Notes }}</span></span>
+                    <span class="nc-ledger__date">{{ .LatestUpdate.DateShort }}</span>
+                    <span class="nc-ledger__body"><span class="nc-ledger__name">{{ .Name }}</span><span class="nc-ledger__note">{{ .LatestUpdate.Note }}</span></span>
                 </a>
                 {{ end }}
                 <a class="nc-link-arrow nc-ledger__all" href="/updates">See all updates

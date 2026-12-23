@@ -24,7 +24,7 @@
                 </div>
                 <dl class="nc-meta nc-meta--row">
                     <div><dt>Started</dt><dd>{{ .Project.StartedLong }}</dd></div>
-                    <div><dt>Last update</dt><dd>{{ .Project.UpdatedLong }}</dd></div>
+                    <div><dt>Last update</dt><dd>{{ .Project.LatestUpdate.DateLong }}</dd></div>
                     <div><dt>Stack</dt><dd>{{ .Project.StackSummary }}</dd></div>
                 </dl>
             </div>
@@ -55,7 +55,7 @@
                     <ol class="nc-timeline">
                         {{ range $i, $update := .Project.TimelineUpdates }}
                         <li class="nc-timeline__item{{ if eq $i 0 }} nc-timeline__item--latest{{ end }}">
-                            <span class="nc-timeline__date">{{ $update.Date }}{{ if eq $i 0 }} · <b>latest</b>{{ end }}</span>
+                            <span class="nc-timeline__date">{{ $update.DateLong }}{{ if eq $i 0 }} · <b>latest</b>{{ end }}</span>
                             <span class="nc-timeline__text">{{ $update.Note }}</span>
                         </li>
                         {{ end }}

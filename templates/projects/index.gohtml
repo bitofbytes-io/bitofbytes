@@ -34,14 +34,14 @@
             <div class="nc-row__body">
                 <h2 class="nc-row__title"><a href="/projects/{{ .Slug }}">{{ .Name }}</a>{{ if $.Recent . }}<span class="nc-badge">Updated recently</span>{{ end }}</h2>
                 <p class="nc-row__tagline">{{ .Tagline }}</p>
-                <p class="nc-row__latest"><b>Latest ·</b> {{ .Notes }}</p>
+                <p class="nc-row__latest"><b>Latest ·</b> {{ .LatestUpdate.Note }}</p>
                 <ul class="nc-chips" aria-label="{{ .Name }} technology">
                     {{ range .TechPreview }}<li><a class="nc-chip" href="{{ $.TechHref . }}">{{ . }}</a></li>{{ end }}
                 </ul>
             </div>
             <div class="nc-row__side">
                 <dl class="nc-meta">
-                    <div><dt>Updated</dt><dd>{{ .UpdatedLong }}</dd></div>
+                    <div><dt>Updated</dt><dd>{{ .LatestUpdate.DateLong }}</dd></div>
                     <div><dt>Started</dt><dd>{{ .StartedMonth }}</dd></div>
                 </dl>
                 <a class="nc-link-arrow" href="/projects/{{ .Slug }}" aria-label="{{ .Name }} details">Details

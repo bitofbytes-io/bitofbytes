@@ -9,10 +9,10 @@ import (
 func TestProjectDisplayDates(t *testing.T) {
 	t.Parallel()
 
-	p := Project{LastUpdate: "September 6, 2026", FirstCommitDate: "2025-10-30"}
+	p := Project{Updates: []ProjectUpdate{{Date: Date(2026, 9, 6)}}, FirstCommitDate: Date(2025, 10, 30)}
 	for _, tt := range []struct{ name, got, want string }{
-		{"UpdatedShort", p.UpdatedShort(), "Sep 6"},
-		{"UpdatedLong", p.UpdatedLong(), "Sep 6, 2026"},
+		{"DateShort", p.LatestUpdate().DateShort(), "Sep 6"},
+		{"DateLong", p.LatestUpdate().DateLong(), "Sep 6, 2026"},
 		{"StartedLong", p.StartedLong(), "Oct 30, 2025"},
 		{"StartedMonth", p.StartedMonth(), "Oct 2025"},
 	} {
@@ -20,10 +20,13 @@ func TestProjectDisplayDates(t *testing.T) {
 			t.Errorf("%s = %q, want %q", tt.name, tt.got, tt.want)
 		}
 	}
+}
 
-	bad := Project{LastUpdate: "soon", FirstCommitDate: "someday"}
-	if got := bad.UpdatedLong(); got != "soon" {
-		t.Errorf("unparseable UpdatedLong = %q, want the raw value", got)
+func TestProjectWithoutUpdates(t *testing.T) {
+	t.Parallel()
+	p := Project{}
+	if !p.UpdatedOn().IsZero() || p.LatestUpdate().Note != "" || len(p.TimelineUpdates()) != 0 {
+		t.Error("empty project has an update")
 	}
 }
 
@@ -32,16 +35,15 @@ func TestProjectUpdatedWithin(t *testing.T) {
 
 	now := time.Date(2026, time.September, 24, 12, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
-		lastUpdate string
+		lastUpdate time.Time
 		want       bool
 	}{
-		{"September 6, 2026", true},
-		{"August 26, 2026", true},
-		{"August 25, 2026", false},
-		{"September 30, 2026", false},
-		{"not a date", false},
+		{Date(2026, 9, 6), true},
+		{Date(2026, 8, 26), true},
+		{Date(2026, 8, 25), false},
+		{Date(2026, 9, 30), false},
 	} {
-		if got := (Project{LastUpdate: tt.lastUpdate}).UpdatedWithin(now, RecentWindow); got != tt.want {
+		if got := (Project{Updates: []ProjectUpdate{{Date: tt.lastUpdate}}}).UpdatedWithin(now, RecentWindow); got != tt.want {
 			t.Errorf("UpdatedWithin(%q) = %v, want %v", tt.lastUpdate, got, tt.want)
 		}
 	}
@@ -50,25 +52,18 @@ func TestProjectUpdatedWithin(t *testing.T) {
 func TestProjectTimelineUpdatesKeepsThreeMostRecent(t *testing.T) {
 	t.Parallel()
 
-	p := Project{
-		LastUpdate: "September 25, 2026",
-		Notes:      "Improved search.",
-		PreviousUpdates: []ProjectUpdate{
-			{Date: "September 6, 2026", Note: "Made rating saves reliable."},
-			{Date: "August 28, 2026", Note: "Refreshed the trophy room."},
-			{Date: "August 2, 2026", Note: "Added a license."},
-		},
-	}
-	want := []ProjectUpdate{
-		{Date: "Sep 25, 2026", Note: "Improved search."},
-		{Date: "Sep 6, 2026", Note: "Made rating saves reliable."},
-		{Date: "Aug 28, 2026", Note: "Refreshed the trophy room."},
-	}
+	p := Project{Updates: []ProjectUpdate{
+		{Date: Date(2026, 9, 25), Note: "Improved search."},
+		{Date: Date(2026, 9, 6), Note: "Made rating saves reliable."},
+		{Date: Date(2026, 8, 28), Note: "Refreshed the trophy room."},
+		{Date: Date(2026, 8, 2), Note: "Added a license."},
+	}}
+	want := slices.Clone(p.Updates[:3])
 	if got := p.TimelineUpdates(); !slices.Equal(got, want) {
 		t.Errorf("TimelineUpdates = %+v, want %+v", got, want)
 	}
-	if p.PreviousUpdates[0].Date != "September 6, 2026" {
-		t.Error("TimelineUpdates modified source data")
+	if len(UpdatesOf([]Project{p})) != 4 {
+		t.Error("the feed should include updates beyond the timeline limit")
 	}
 }
 
@@ -100,10 +95,10 @@ func TestSortByLastUpdateKeepsSameDayOrder(t *testing.T) {
 	t.Parallel()
 
 	projects := []Project{
-		{Slug: "older", LastUpdate: "August 3, 2026"},
-		{Slug: "first", LastUpdate: "September 6, 2026"},
-		{Slug: "second", LastUpdate: "September 6, 2026"},
-		{Slug: "newest", LastUpdate: "September 14, 2026"},
+		{Slug: "older", Updates: []ProjectUpdate{{Date: Date(2026, 8, 3)}}},
+		{Slug: "first", Updates: []ProjectUpdate{{Date: Date(2026, 9, 6)}}},
+		{Slug: "second", Updates: []ProjectUpdate{{Date: Date(2026, 9, 6)}}},
+		{Slug: "newest", Updates: []ProjectUpdate{{Date: Date(2026, 9, 14)}}},
 	}
 	var got []string
 	for _, p := range SortByLastUpdate(projects) {
@@ -137,9 +132,9 @@ func TestProjectHeroImage(t *testing.T) {
 func TestByFirstCommitNewestFirstKeepsSameDayOrder(t *testing.T) {
 	t.Parallel()
 	input := []Project{
-		{Slug: "older", FirstCommitDate: "2026-01-01"},
-		{Slug: "first", FirstCommitDate: "2026-02-01"},
-		{Slug: "second", FirstCommitDate: "2026-02-01"},
+		{Slug: "older", FirstCommitDate: Date(2026, 1, 1)},
+		{Slug: "first", FirstCommitDate: Date(2026, 2, 1)},
+		{Slug: "second", FirstCommitDate: Date(2026, 2, 1)},
 	}
 	sorted := ByFirstCommit(input)
 	if sorted[0].Slug != "first" || sorted[1].Slug != "second" || sorted[2].Slug != "older" {

@@ -3,7 +3,6 @@ package models
 import (
 	"slices"
 	"testing"
-	"time"
 )
 
 func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
@@ -11,32 +10,29 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 
 	projects := []Project{
 		{
-			Slug:       "carma",
-			Name:       "Carma",
-			LastUpdate: "October 15, 2026",
-			Notes:      "Added VIN decoding.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "October 4, 2026", Note: "Secured cookies."},
+			Slug: "carma",
+			Name: "Carma",
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 10, 15), Note: "Added VIN decoding."},
+				{Date: Date(2026, 10, 4), Note: "Secured cookies."},
 			},
 		},
 		{
-			Slug:       "noted",
-			Name:       "Noted",
-			LastUpdate: "October 15, 2026",
-			Notes:      "Added search.",
-			PreviousUpdates: []ProjectUpdate{
-				{Date: "October 9, 2026", Note: "Fixed the reader."},
-				{Date: "not a date", Note: "Dropped."},
+			Slug: "noted",
+			Name: "Noted",
+			Updates: []ProjectUpdate{
+				{Date: Date(2026, 10, 15), Note: "Added search."},
+				{Date: Date(2026, 10, 9), Note: "Fixed the reader."},
 			},
 		},
 	}
 
 	got := UpdatesOf(projects)
 	want := []FeedEntry{
-		{Slug: "carma", Name: "Carma", Date: time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC), Note: "Added VIN decoding."},
-		{Slug: "noted", Name: "Noted", Date: time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC), Note: "Added search."},
-		{Slug: "noted", Name: "Noted", Date: time.Date(2026, 10, 9, 0, 0, 0, 0, time.UTC), Note: "Fixed the reader."},
-		{Slug: "carma", Name: "Carma", Date: time.Date(2026, 10, 4, 0, 0, 0, 0, time.UTC), Note: "Secured cookies."},
+		{Slug: "carma", Name: "Carma", ProjectUpdate: projects[0].Updates[0]},
+		{Slug: "noted", Name: "Noted", ProjectUpdate: projects[1].Updates[0]},
+		{Slug: "noted", Name: "Noted", ProjectUpdate: projects[1].Updates[1]},
+		{Slug: "carma", Name: "Carma", ProjectUpdate: projects[0].Updates[1]},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("UpdatesOf() =\n%v\nwant\n%v", got, want)
@@ -49,19 +45,17 @@ func TestUpdatesOfFlattensNewestFirst(t *testing.T) {
 	}
 }
 
-// Every update in the catalog must parse, or UpdatesOf would drop it, and
-// Atom IDs must be unique.
 func TestCatalogueUpdatesHaveUniqueIDs(t *testing.T) {
 	t.Parallel()
 
 	projects := Projects()
 	want := 0
 	for _, project := range projects {
-		want += 1 + len(project.PreviousUpdates)
+		want += len(project.Updates)
 	}
 	entries := UpdatesOf(projects)
 	if len(entries) != want {
-		t.Fatalf("UpdatesOf(Projects()) has %d entries, want %d (an update date does not parse)", len(entries), want)
+		t.Fatalf("UpdatesOf(Projects()) has %d entries, want %d", len(entries), want)
 	}
 
 	ids := map[string]bool{}
