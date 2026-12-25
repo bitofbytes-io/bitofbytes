@@ -122,7 +122,7 @@ func Projects() []Project {
 			},
 			Paragraphs: []string{
 				"Noted is a private digital sheet-music binder for approved pianists. Each person keeps a separate library of PDF scores, can upload new pieces, and can find a familiar title or composer without searching through a physical stack of music.",
-				"Its reader is made for a music stand: open a score in a full-screen, iPad-friendly view, choose page or auto-scroll mode, adjust zoom, and return to the saved reading state for that piece. The product stays focused on the binder and reader rather than practice, playback, or other music-learning features.",
+				"Its reader is made for a music stand: open a score in a full-screen, iPad-friendly view, choose page or auto-scroll mode, adjust zoom, and return to the saved reading state for that piece. Noted records a practice day when you open a score. The details sheet shows your practice history for that piece.",
 			},
 			Screenshots: []ProjectScreenshot{
 				{
