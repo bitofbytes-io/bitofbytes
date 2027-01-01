@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"bufio"
 	"log/slog"
 	"net"
 	"net/http"
@@ -117,18 +116,4 @@ func (lrw *loggingResponseWriter) Flush() {
 		lrw.recordStatus(http.StatusOK)
 		flusher.Flush()
 	}
-}
-
-func (lrw *loggingResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	if hijacker, ok := lrw.ResponseWriter.(http.Hijacker); ok {
-		return hijacker.Hijack()
-	}
-	return nil, nil, http.ErrNotSupported
-}
-
-func (lrw *loggingResponseWriter) Push(target string, opts *http.PushOptions) error {
-	if pusher, ok := lrw.ResponseWriter.(http.Pusher); ok {
-		return pusher.Push(target, opts)
-	}
-	return http.ErrNotSupported
 }

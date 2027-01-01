@@ -51,6 +51,16 @@ func TestRequestLogger(t *testing.T) {
 	}
 }
 
+func TestLoggingResponseWriterDoesNotAdvertiseUnsupportedInterfaces(t *testing.T) {
+	var w http.ResponseWriter = &loggingResponseWriter{ResponseWriter: httptest.NewRecorder()}
+	if _, ok := w.(http.Hijacker); ok {
+		t.Error("writer unexpectedly implements http.Hijacker")
+	}
+	if _, ok := w.(http.Pusher); ok {
+		t.Error("writer unexpectedly implements http.Pusher")
+	}
+}
+
 func TestLoggingResponseWriterEarlyHintsIsInformational(t *testing.T) {
 	for _, final := range []int{http.StatusOK, http.StatusCreated, http.StatusInternalServerError} {
 		t.Run(http.StatusText(final), func(t *testing.T) {
