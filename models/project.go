@@ -100,9 +100,9 @@ func Projects() []Project {
 			HealthURL:       "https://noted.bitofbytes.io/api/health",
 			FirstCommitDate: Date(2026, 7, 13),
 			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 27), Note: "The library has a new green design and no longer tracks practice. Scores can run up to 200 pages, a new PDF goes straight to naming, and an unfinished import can be picked up later."},
 				{Date: Date(2026, 12, 23), Note: "The library is redesigned as Recital. Opening a score records a practice day, pieces are grouped by composer, and a details sheet shows practice history."},
 				{Date: Date(2026, 12, 18), Note: "Library search matches an opus number written in more than one way and highlights the matching part. Prepare keeps unsaved page edits while a save or reload is still finishing."},
-				{Date: Date(2026, 12, 14), Note: "Replacing a page in Prepare stays on that page, and Undo remains after the last page is removed. Reloading a draft clears the old selection and Undo history, and a favorite stays put when a status change fails."},
 			},
 			Hobby: "piano",
 			Tech: []string{
@@ -196,9 +196,9 @@ func Projects() []Project {
 			HealthURL:       "https://permitpal.bitofbytes.io/health",
 			FirstCommitDate: Date(2026, 5, 1),
 			Updates: []ProjectUpdate{
+				{Date: Date(2026, 12, 27), Note: "The dashboard is now a road trip, where credited hours move a car along the route and each night hour lights a street lamp. Adding a drive comes first, and practice notes and ratings are together in Skills."},
 				{Date: Date(2026, 12, 23), Note: "The dashboard shows driving progress as a town of houses, with lamps for night hours. You can add a drive in hours and minutes, and each credited hour builds a house."},
 				{Date: Date(2026, 12, 18), Note: "Dashboard saves work without JavaScript, keep what you typed when a value is rejected, and no longer drop a skill rating when two saves overlap. An empty hour field is rejected; enter 0 to clear the hours."},
-				{Date: Date(2026, 12, 14), Note: "A road-test readiness link to a skill hidden by the current filter shows every skill and scrolls to that row."},
 			},
 			Tech: []string{
 				"Go",
