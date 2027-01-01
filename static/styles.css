@@ -388,14 +388,14 @@ body { margin: 0; min-width: 320px; }
     .nc-now__item { gap: 10px; }
     .nc-now__value { font-size: 26px; }
     .nc-now__copy { font-size: 15px; }
-    .nc-page-head { flex-direction: column; align-items: stretch; gap: 20px; padding-block: 44px 28px; }
+    .nc-page-head { align-items: stretch; gap: 20px; padding-block: 44px 28px; }
     .nc-page-head__titles { gap: 16px; }
     .nc-projects { padding-bottom: 40px; }
     .nc-updates { padding-block: 4px 56px; }
     .nc-detail-crumb { padding-top: 28px; }
-    .nc-detail-hero, .nc-detail-hero--solo { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 18px 48px; }
+    .nc-detail-hero, .nc-detail-hero--solo { gap: 40px; padding-block: 18px 48px; }
     .nc-detail-hero__intro { gap: 18px; }
-    .nc-detail-body { grid-template-columns: minmax(0, 1fr); gap: 48px; padding-bottom: 48px; }
+    .nc-detail-body { gap: 48px; padding-bottom: 48px; }
     .nc-shots-section { gap: 18px; padding-bottom: 56px; }
     .nc-shot figcaption { flex-direction: column; gap: 2px; font-size: 14px; }
     .nc-shot figcaption span { text-align: left; }
@@ -416,12 +416,12 @@ body { margin: 0; min-width: 320px; }
     .nc-row__title { font-size: 32px; gap: 4px; }
     .nc-row__body { display: contents; }
     .nc-row__tagline, .nc-row__latest, .nc-row .nc-chips, .nc-row__side { grid-column: 1 / -1; }
-    .nc-row__side { flex-wrap: wrap; gap: 8px; flex-direction: row; justify-content: space-between; align-items: center; }
+    .nc-row__side { flex-wrap: wrap; gap: 8px; }
     .nc-shots { grid-template-columns: 1fr; gap: 22px; }
     .nc-viewer { padding: 64px var(--space-4) var(--space-4); }
     .nc-viewer__stage { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; align-items: end; }
     .nc-viewer__img { grid-column: 1 / -1; grid-row: 1; align-self: center; }
-    .nc-viewer__prev { grid-column: 1; grid-row: 2; justify-self: start; }
+    .nc-viewer__prev { grid-row: 2; justify-self: start; }
     .nc-viewer__next { grid-column: 2; grid-row: 2; justify-self: end; }
     .nc-viewer__close { top: var(--space-3); right: var(--space-3); }
     .nc-viewer__caption { flex-direction: column; align-items: center; gap: 2px; font-size: 14px; }
